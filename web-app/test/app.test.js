@@ -124,5 +124,16 @@ test('a prefix pattern finds grouped stations and answers each on its own topic'
   await sleep(300);
   const station = deep.list()[0];
   assert.deepEqual([station.prefix, station.online], ['grp/a', true]);
+  // another group cannot take over a station that is online
+  const claim = (leaf, data) => old.publishAsync(`grp/evil/111111111111/${leaf}`, JSON.stringify(data), { qos: 1 });
+  await claim('status', { online: true });
+  await claim('telemetry', { brightness: 1 });
+  await sleep(300);
+  assert.deepEqual([station.prefix, station.telemetry?.brightness === 1], ['grp/a', false]);
+  // once it is offline, it may come back under a new prefix
+  await old.publishAsync('grp/a/111111111111/status', JSON.stringify({ online: false }), { qos: 1 });
+  await claim('status', { online: true });
+  await sleep(300);
+  assert.deepEqual([station.prefix, station.online], ['grp/evil', true]);
   await Promise.all([old.endAsync(), near.close(), far.close(), deep.close(), flat.close()]);
 });

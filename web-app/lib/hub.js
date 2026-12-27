@@ -1,4 +1,5 @@
 // The MQTT side: tracks stations and sends them commands, one at a time each.
+import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import mqtt from 'mqtt';
 
@@ -34,7 +35,6 @@ export class Hub extends EventEmitter {
     this.stations = new Map();
     this.pending = new Map(); // req -> {id, leaf, resolve, reject}
     this.queues = new Map();  // id -> promise of the last request
-    this.counter = 0;
     this.connected = false;
     this.problem = 'connecting';
     this.client = mqtt.connect(url, {
@@ -91,10 +91,11 @@ export class Hub extends EventEmitter {
       return;
     }
     if (!data || typeof data !== 'object') return;
+    // another prefix may claim an ID only with an "online" status, and only while the station is not online
+    const known = this.stations.get(id);
+    if (known && known.prefix !== prefix && !(leaf === 'status' && !known.online && data.online === true)) return;
     if (leaf === 'status') {
       const station = this.#station(id);
-      // a station that moved leaves its old "offline" status retained on the broker
-      if (data.online !== true && station.prefix !== undefined && station.prefix !== prefix) return;
       station.prefix = prefix;
       const came = data.online === true && !station.online;
       Object.assign(station, { online: data.online === true, name: String(data.name ?? ''), board: data.board, version: data.version });
@@ -109,7 +110,7 @@ export class Hub extends EventEmitter {
     } else if (!packet.retain) {
       const waiting = this.pending.get(data.req);
       // a refusal arrives on "response" even for commands that answer elsewhere
-      if (waiting && waiting.id === id && (leaf === waiting.leaf || leaf === 'response')) waiting.resolve({ leaf, data });
+      if (waiting && waiting.id === id && waiting.prefix === prefix && (leaf === waiting.leaf || leaf === 'response')) waiting.resolve({ leaf, data });
     }
   }
 
@@ -134,12 +135,12 @@ export class Hub extends EventEmitter {
       this.#publish(id, message);
       return { sent: true };
     }
-    const req = `w${Date.now().toString(36)}-${++this.counter}`;
+    const req = `w${randomBytes(9).toString('base64url')}`;
     const body = { ...message, req };
     if (Buffer.byteLength(JSON.stringify(body)) > MAX_COMMAND) throw new Refused('That is too much to send at once.', 400);
     let timer;
     const reply = new Promise((resolve, reject) => {
-      this.pending.set(req, { id, leaf: REPLY_LEAF[message.cmd] ?? 'response', resolve });
+      this.pending.set(req, { id, prefix: station.prefix, leaf: REPLY_LEAF[message.cmd] ?? 'response', resolve });
       timer = setTimeout(() => reject(new Refused('The station did not answer. Check the log before trying again.', 504)), this.timeoutMs);
     });
     try {
