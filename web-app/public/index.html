@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Station manager</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Station manager</h1>
+    <p id="link">Connecting…</p>
+  </header>
+  <div class="layout">
+    <nav aria-label="Stations"><ul id="stations"></ul></nav>
+    <main>
+      <p id="empty" class="empty">No station has been seen yet. A station appears here once it connects to the broker with the same topic prefix.</p>
+      <div id="station" hidden>
+        <div class="title">
+          <h2 id="name"></h2>
+          <p id="meta"></p>
+        </div>
+        <div id="notices"></div>
+        <div class="tabs" role="tablist">
+          <button role="tab" data-tab="screen" aria-selected="true">Screen</button>
+          <button role="tab" data-tab="settings">Settings</button>
+          <button role="tab" data-tab="calibration">Calibration</button>
+          <button role="tab" data-tab="log">Log</button>
+        </div>
+
+        <section id="tab-screen">
+          <div class="stage">
+            <figure class="billboard">
+              <div class="panel" id="panel"><span id="level">–</span></div>
+              <figcaption id="basis"></figcaption>
+            </figure>
+            <form class="control" id="manual">
+              <label for="slider">Set a fixed brightness</label>
+              <div class="slide">
+                <input type="range" id="slider" min="0" max="100" value="50">
+                <output id="chosen" for="slider">50%</output>
+              </div>
+              <div class="buttons">
+                <button type="submit" class="primary" data-needs-online>Set brightness</button>
+                <button type="button" id="auto" data-needs-online>Back to automatic</button>
+              </div>
+            </form>
+          </div>
+          <dl id="readings"></dl>
+          <div class="buttons">
+            <button type="button" id="refresh" data-needs-online>Refresh readings</button>
+            <button type="button" id="update" data-needs-online>Check for update</button>
+            <button type="button" id="reboot" data-needs-online>Restart station</button>
+          </div>
+        </section>
+
+        <section id="tab-settings" hidden>
+          <p class="hint">Only what you change is sent. The station then restarts and keeps the new settings only if it can reach the broker with them within 10 minutes.</p>
+          <div class="buttons"><button type="button" id="load-settings" data-needs-online>Reload settings</button></div>
+          <form id="settings" autocomplete="off"></form>
+        </section>
+
+        <section id="tab-calibration" hidden>
+          <p class="hint">Each row maps a range of light, in lux, to a screen brightness. Ranges join up, so you only enter where each one ends.</p>
+          <div class="profiles" id="profiles"></div>
+          <form id="calibration" hidden>
+            <table>
+              <thead><tr><th>From lux</th><th>To lux</th><th>Brightness %</th><th></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div class="pair">
+              <label>Margin before switching, %<input type="number" id="hysteresis" min="0" max="50" required></label>
+              <label>Wait before switching, seconds<input type="number" id="debounce" min="0" max="3600" required></label>
+            </div>
+            <div class="buttons">
+              <button type="button" id="add-row">Add a range</button>
+              <button type="submit" class="primary" data-needs-online>Save profile</button>
+              <button type="button" id="activate" data-needs-online>Use this profile</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="tab-log" hidden>
+          <div class="buttons"><button type="button" id="load-log" data-needs-online>Reload log</button></div>
+          <ol id="log"></ol>
+        </section>
+      </div>
+    </main>
+  </div>
+  <p id="toast" role="status"></p>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

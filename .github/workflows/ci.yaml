@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Host tests
+        run: |
+          g++ -std=c++17 -Wall -Werror -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/test
+          /tmp/test
+          python3 tools/h2_brightness.py --selftest
+      - name: Build both boards
+        run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh esp32s3 esp32
+
+  web-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-app
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y mosquitto
+      - run: npm ci
+      - run: npm test

@@ -1,0 +1,25 @@
+# Station manager
+
+Web app to manage the screen stations over MQTT: live readings, brightness,
+every setting, calibration and the event log. The protocol is in
+[../docs/mqtt-api.md](../docs/mqtt-api.md).
+
+The server keeps the broker login; the browser only talks to the server.
+
+## Run
+
+```bash
+cp .env.example .env    # broker, topic prefix, and a login for this app
+npm install
+npm start               # http://localhost:8080
+```
+
+On the homelab: `docker compose up -d --build`. Put it behind your reverse proxy
+for HTTPS; the login is sent with every request. Without `APP_PASS` it only
+listens on this computer.
+
+Give the app its own broker login, limited to `<prefix>/#`.
+
+## Test
+
+`npm test` runs the app against a local `mosquitto` and a simulated station.

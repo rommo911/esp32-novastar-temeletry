@@ -1,1 +1,158 @@
 # esp32-novastar-temeletry
+
+A station for large outdoor LED screens driven by a NovaStar H2. It measures
+ambient light and sets the screen brightness through the H2's OpenAPI, to save
+power, and reports light, temperature and humidity over MQTT.
+
+**Not yet tested on hardware or against an H2.**
+
+## Boards
+
+| Target | Board | Modem | Flash |
+|--------|-------|-------|-------|
+| `esp32s3` | Waveshare ESP32-S3-SIM7670G-4G | on board, 4G | 16 MB |
+| `esp32` | Generic ESP32 DevKit | SIM800C module, 2G only | 4 MB |
+| either | your own wiring | menuconfig > Station hardware > Custom | |
+
+Custom wiring builds do not install releases, which would replace your pins.
+
+## Wiring
+
+| Part | Waveshare | Generic ESP32 |
+|------|-----------|---------------|
+| APDS-9900 and DS3231: SDA, SCL | 39, 41 | 21, 22 |
+| DHT22 data (10k pull-up to 3V3) | 42 | 27 |
+| Passive buzzer, through a transistor | 21 | 25 |
+| NeoPixel data | on board (38), plus two pixels on 14 | 26, three pixels |
+| SIM800C: its RXD, its TXD | | 17, 16 |
+| SIM800C PWRKEY, through an NPN transistor | | 4 |
+
+**SIM800C:** feed it its own supply of about 4 V that can deliver 2 A bursts,
+with a large capacitor close to it and a common ground. Its logic is 2.8 V, so
+use a module with level shifting. It works only where 2G is still on air.
+
+Many cheap DS3231 modules (ZS-042) charge their coin cell. With a
+non-rechargeable CR2032, remove the charging resistor or diode first.
+
+**Light range:** the APDS-9900 saturates at a few thousand lux, far below direct
+sun, so as it stands it cannot tell bright cloud from sun. Put a filter over
+it, set `SENSOR_WINDOW_FACTOR` in `components/platform/settings.hpp`, and send
+calibration tables that reach daylight values.
+
+## Build and flash
+
+In the dev container, or any ESP-IDF 6.1 shell:
+
+```sh
+idf.py set-target esp32s3      # or esp32
+idf.py build flash monitor
+tools/build.sh esp32s3 esp32   # both, with release files in dist/
+```
+
+Host tests:
+
+```sh
+g++ -std=c++17 -Wall -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/t && /tmp/t
+```
+
+## First setup
+
+Nothing secret is built into the firmware. A new unit opens the Wi-Fi hotspot
+`station-<id>` (password `station-setup`). Join it; the page opens by itself, or
+go to `http://192.168.4.1`. Log in as `admin` / `admin-setup`.
+
+Set new web and hotspot passwords (required), the Wi-Fi of the H2's access
+point, the H2 address and project ID, the SIM APN and PIN, and the MQTT broker.
+Saving restarts the station. The same page is available later at the station's
+address on the Wi-Fi network, and has a button to set the clock.
+
+To erase all settings: `idf.py erase-flash`, then flash again.
+
+On the H2, turn encryption off under OpenAPI management. Test it first from a
+laptop on the same network:
+
+```sh
+python3 tools/h2_brightness.py --host <H2 address> --pid <ID> --brightness 40
+```
+
+## MQTT
+
+Every unit is identified by its chip ID (12 hex digits, shown on the web page
+and in the hotspot name). Topics are under `stations/<id>/`:
+
+| Topic | Direction | Content |
+|-------|-----------|---------|
+| `status` | from station, retained | online or offline, name, board, version |
+| `telemetry` | from station | light, brightness, temperature, humidity, health |
+| `cmd` | to station | see below |
+| `response`, `calibration` | from station | answers to commands |
+
+Settings can be read and changed over MQTT too, with rollback if the station
+cannot get back to the broker. See [docs/mqtt-api.md](docs/mqtt-api.md).
+
+Subscribe to `stations/+/status` to list every unit. Use an `mqtts://` broker
+with a publicly trusted certificate, and limit each login to its own topics.
+Do not publish commands as retained.
+
+| Send to `cmd` | Effect |
+|---------------|--------|
+| `status` | Telemetry now, including the current lux and the brightness read from the H2 |
+| `auto`, `brightness 40` | Automatic, or a fixed manual value |
+| `update` | Look for a new release now |
+| `{"cmd":"cal_get"}` | Publishes all three profiles; add `"profile":2` for one |
+| `{"cmd":"cal_activate","profile":2}` | Selects the profile in use |
+| `{"cmd":"cal_set",...}` | Replaces a profile (below) |
+
+```json
+{"cmd":"cal_set","profile":1,"hysteresis_pct":10,"debounce_s":30,
+ "rows":[[0,10,10],[10,100,20],[100,1000,35],[1000,5000,70],[5000,200000,100]]}
+```
+
+Each row is `[from lux, to lux, brightness %]`. Rows start at 0 and join without
+gaps, 16 at most. The brightness changes only when the light has passed a range
+edge by `hysteresis_pct` and stayed there for `debounce_s` seconds. Profiles
+survive restarts and updates. A saturated sensor counts as the last row.
+
+## Releases and updates
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+GitHub Actions builds both boards and publishes a release. Each station checks
+about two minutes after start and then daily, and installs a higher version of
+its own board's file. A new image that cannot get back to MQTT within ten
+minutes is rolled back and not tried again. Flash `*-first-flash.bin` at address
+0 only on a new board: it erases the stored settings.
+
+Automatic updates need a station flashed from a release file or built from a
+tagged commit; other builds report "development build" and stay as they are.
+
+The repository set on the web page must be public. Anyone who can publish a
+release there can change the firmware of every station, so protect that account
+with two-factor authentication.
+
+A 2G download can take ten minutes or more and uses about 1.5 MB of data.
+Brightness control keeps running meanwhile; MQTT pauses.
+
+## When something fails
+
+| Failure | Behaviour |
+|---------|-----------|
+| Light sensor | Fixed day or night value, by the Aleppo 2027 sunrise table |
+| No NTP | Time comes from the DS3231; NTP updates the DS3231 when it returns |
+| No RTC and no internet time | 50 % |
+| H2 unreachable | Retried every 15 s |
+| Wi-Fi | Retried every 30 s, every 10 min while a phone is on the setup hotspot |
+| Mobile link | Modem restarted |
+| SIM PIN refused | Not sent again until the setting changes |
+| DHT | Temperature and humidity left out of telemetry |
+| Firmware hangs | Watchdog restart after 60 s |
+
+LED: green fine, yellow running on a fallback, red no H2, blinking blue no
+Wi-Fi. Buzzer: one beep at start, two when the light sensor fails, three when
+the H2 is lost.
+
+## Web app
+
+[web-app/](web-app/README.md) manages the stations over MQTT from a browser.

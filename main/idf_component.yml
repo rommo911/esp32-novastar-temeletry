@@ -1,0 +1,8 @@
+dependencies:
+  # arduino-esp32 4.0.0 is built on ESP-IDF 6.1.1
+  idf: ">=6.1,<6.2"
+  espressif/arduino-esp32: "4.0.0"
+  espressif/esp_modem: "2.1.0"
+  # part of ESP-IDF until 6.0
+  espressif/mqtt: "^1.0.0"
+  bblanchon/arduinojson: "7.4.3"

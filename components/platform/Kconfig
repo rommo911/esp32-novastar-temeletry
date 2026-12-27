@@ -1,0 +1,105 @@
+menu "Station hardware"
+
+    choice STATION_BOARD
+        prompt "Board"
+        default STATION_BOARD_WAVESHARE if IDF_TARGET_ESP32S3
+        default STATION_BOARD_GENERIC if IDF_TARGET_ESP32
+
+        config STATION_BOARD_WAVESHARE
+            bool "Waveshare ESP32-S3-SIM7670G-4G"
+            depends on IDF_TARGET_ESP32S3
+
+        config STATION_BOARD_GENERIC
+            bool "Generic ESP32 DevKit with a SIM800C module"
+            depends on IDF_TARGET_ESP32
+
+        config STATION_BOARD_CUSTOM
+            bool "Custom wiring (pins below; no automatic updates)"
+    endchoice
+
+    choice STATION_MODEM
+        prompt "Modem"
+        default STATION_MODEM_SIM7600 if STATION_BOARD_WAVESHARE
+        default STATION_MODEM_SIM800
+
+        config STATION_MODEM_SIM7600
+            bool "SIM7670G / SIM7600 (4G)"
+        config STATION_MODEM_SIM800
+            bool "SIM800C / SIM800L (2G)"
+            depends on !STATION_BOARD_WAVESHARE
+    endchoice
+
+    config STATION_BOARD_ID
+        string
+        default "waveshare-s3-sim7670g" if STATION_BOARD_WAVESHARE
+        default "esp32-sim800c" if STATION_BOARD_GENERIC
+        default "custom"
+
+    config STATION_PIN_MODEM_TX
+        int "Modem UART: ESP TX" if STATION_BOARD_CUSTOM
+        default 18 if STATION_BOARD_WAVESHARE
+        default 17
+    config STATION_PIN_MODEM_RX
+        int "Modem UART: ESP RX" if STATION_BOARD_CUSTOM
+        default 17 if STATION_BOARD_WAVESHARE
+        default 16 if IDF_TARGET_ESP32
+        default 18
+    config STATION_PIN_MODEM_ENABLE
+        int "Modem supply enable, high = on (-1: none)" if STATION_BOARD_CUSTOM
+        default 33 if STATION_BOARD_WAVESHARE
+        default -1
+    config STATION_PIN_MODEM_PWRKEY
+        int "Modem PWRKEY, pulsed to switch on (-1: none)" if STATION_BOARD_CUSTOM
+        default -1 if STATION_BOARD_WAVESHARE
+        default 4
+    config STATION_PWRKEY_INVERTED
+        bool "PWRKEY is wired straight to the module (pulse low)" if STATION_BOARD_CUSTOM
+        default n
+    config STATION_PIN_MODEM_DTR
+        int "Modem DTR, held low to keep it awake (-1: none)" if STATION_BOARD_CUSTOM
+        default 45 if STATION_BOARD_WAVESHARE
+        default -1
+
+    config STATION_PIN_SDA
+        int "I2C SDA (light sensor, clock)" if STATION_BOARD_CUSTOM
+        default 39 if STATION_BOARD_WAVESHARE
+        default 21 if IDF_TARGET_ESP32
+        default 8
+    config STATION_PIN_SCL
+        int "I2C SCL" if STATION_BOARD_CUSTOM
+        default 41 if STATION_BOARD_WAVESHARE
+        default 22 if IDF_TARGET_ESP32
+        default 9
+    config STATION_PIN_DHT
+        int "DHT data" if STATION_BOARD_CUSTOM
+        default 42 if STATION_BOARD_WAVESHARE
+        default 27 if IDF_TARGET_ESP32
+        default 10
+    config STATION_PIN_BUZZER
+        int "Buzzer" if STATION_BOARD_CUSTOM
+        default 21 if STATION_BOARD_WAVESHARE
+        default 25 if IDF_TARGET_ESP32
+        default 11
+    config STATION_PIN_LED
+        int "NeoPixel data" if STATION_BOARD_CUSTOM
+        default 38 if STATION_BOARD_WAVESHARE
+        default 26 if IDF_TARGET_ESP32
+        default 48
+    config STATION_LED_COUNT
+        int "NeoPixels" if STATION_BOARD_CUSTOM
+        range 1 16
+        default 1 if STATION_BOARD_WAVESHARE
+        default 3
+    config STATION_LED_RGB_ORDER
+        bool "NeoPixel takes red first (default is green first)" if STATION_BOARD_CUSTOM
+        default y if STATION_BOARD_WAVESHARE
+        default n
+    config STATION_PIN_STRIP
+        int "Second NeoPixel strip data (-1: none)" if STATION_BOARD_CUSTOM
+        default 14 if STATION_BOARD_WAVESHARE
+        default -1
+    config STATION_STRIP_COUNT
+        int "NeoPixels on the second strip (green first)" if STATION_BOARD_CUSTOM
+        range 1 16
+        default 2
+endmenu

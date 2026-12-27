@@ -1,0 +1,32 @@
+# Pushing a tag like v1.2.0 builds both boards and publishes them as a release.
+# Devices pick the new release up by themselves within a day.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag
+        run: '[[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - name: Host tests
+        run: |
+          g++ -std=c++17 -Wall -Werror -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/test
+          /tmp/test
+      - name: Build both boards
+        # dist/ is made first so it belongs to the runner, not to root in the container
+        run: |
+          mkdir -p dist
+          docker run --rm -e FW_VERSION="$GITHUB_REF_NAME" -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh esp32s3 esp32
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum *.bin > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes

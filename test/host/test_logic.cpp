@@ -1,0 +1,166 @@
+// Build and run: g++ -std=c++17 -Wall -I../../main -I../../components/platform/rtc -o /tmp/t test_logic.cpp && /tmp/t
+#include "logic.hpp"
+#include "civil_time.hpp"
+#include "rules.hpp"
+#include "sun_table_aleppo.hpp"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+#include "link_watch.hpp"
+
+static logic::Profile table()
+{
+    logic::Profile p;
+    p.count = 3;
+    p.hysteresisPct = 10;
+    p.debounceS = 30;
+    p.rows[0] = {0, 100, 10};
+    p.rows[1] = {100, 1000, 40};
+    p.rows[2] = {1000, 100000, 90};
+    return p;
+}
+
+int main()
+{
+    // datasheet sample: CH0=5000, CH1=525, ALSIT 400 ms, gain 1
+    assert(std::fabs(logic::apdsLux(5000, 525, 400.0f, 1) - 238.8f) < 2.0f);
+    assert(logic::apdsLux(100, 5000, 100.0f, 1) == 0.0f); // never negative
+
+    const logic::Profile p = table();
+    assert(logic::valid(p));
+    assert(logic::bandFor(p, -1) == 0 && logic::bandFor(p, 99) == 0 && logic::bandFor(p, 100) == 1);
+    assert(logic::bandFor(p, 5000000) == 2);
+
+    logic::Profile bad = p;
+    bad.count = 0;
+    assert(!logic::valid(bad));
+    bad = p, bad.rows[0].from = 5; // must start at 0
+    assert(!logic::valid(bad));
+    bad = p, bad.rows[1].from = 150; // gap
+    assert(!logic::valid(bad));
+    bad = p, bad.rows[2].percent = 101;
+    assert(!logic::valid(bad));
+    bad = p, bad.hysteresisPct = 80;
+    assert(!logic::valid(bad));
+
+    logic::Bands bands;
+    assert(bands.update(p, 50, 0) == 0);          // first reading applies at once
+    assert(bands.update(p, 105, 1000) == 0);      // inside hysteresis (110)
+    assert(bands.update(p, 200, 2000) == 0);      // debounce starts
+    assert(bands.update(p, 200, 31000) == 0);     // 29 s
+    assert(bands.update(p, 200, 32000) == 1);     // 30 s
+    assert(bands.update(p, 95, 33000) == 1);      // inside hysteresis (90)
+    assert(bands.update(p, 50, 34000) == 1);
+    assert(bands.update(p, 200, 40000) == 1);     // back: timer cancelled
+    assert(bands.update(p, 50, 50000) == 1);
+    assert(bands.update(p, 50, 79000) == 1);
+    assert(bands.update(p, 50, 80000) == 0);
+    assert(bands.update(p, 500, 81000) == 0);     // still rising while the target band changes
+    assert(bands.update(p, 5000, 111000) == 2);
+    bands.reset();
+    assert(bands.update(p, 500, 0) == 1);
+
+    // epoch <-> UTC fields
+    assert(civil::toEpoch(1970, 1, 1, 0, 0, 0) == 0);
+    assert(civil::toEpoch(2026, 6, 21, 12, 0, 0) == 1782043200);
+    assert(civil::bcd(59) == 0x59 && civil::fromBcd(0x59) == 59);
+
+    // Aleppo 2027, table in UTC (Syria is UTC+3)
+    assert(logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 6, 21, 9, 0, 0)));
+    assert(!logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 6, 21, 1, 30, 0)));  // 04:30 local
+    assert(logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 6, 21, 2, 45, 0)));   // 05:45 local
+    assert(logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 6, 21, 16, 30, 0)));  // 19:30 local
+    assert(!logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 6, 21, 17, 15, 0))); // 20:15 local
+    assert(!logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 12, 21, 4, 15, 0))); // 07:15 local
+    assert(logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 12, 21, 5, 0, 0)));   // 08:00 local
+    assert(!logic::isDay(SUN_ALEPPO, civil::toEpoch(2027, 12, 21, 14, 45, 0))); // 17:45 local
+    assert(logic::isDay(SUN_ALEPPO, civil::toEpoch(2028, 12, 31, 9, 0, 0)));   // leap day 366
+
+    // DHT frames: humidity, temperature, checksum
+    float t = 0, h = 0;
+    const uint8_t dht22[5] = {0x02, 0x8C, 0x01, 0x5F, 0xEE};
+    assert(logic::dhtDecode(dht22, true, t, h));
+    assert(std::fabs(h - 65.2f) < 0.01f && std::fabs(t - 35.1f) < 0.01f);
+    const uint8_t frost[5] = {0x02, 0x8C, 0x80, 0x65, 0x73};
+    assert(logic::dhtDecode(frost, true, t, h) && std::fabs(t + 10.1f) < 0.01f);
+    const uint8_t dht11[5] = {45, 0, 23, 4, 72};
+    assert(logic::dhtDecode(dht11, false, t, h) && h == 45 && std::fabs(t - 23.4f) < 0.01f);
+    const uint8_t corrupt[5] = {0x02, 0x8C, 0x01, 0x5F, 0x00};
+    assert(!logic::dhtDecode(corrupt, true, t, h));
+    // releases
+    assert(rules::newerVersion("v1.10.0", "v1.9.0"));
+    assert(!rules::newerVersion("v1.9.0", "v1.10.0"));
+    assert(!rules::newerVersion("v1.2.0", "v1.2.0"));
+    assert(!rules::newerVersion("v1.2.0", "v1.2.0-3-gabc123-dirty"));
+    assert(rules::newerVersion("v2.0.0", "v1.2.0-3-gabc123"));
+    assert(!rules::newerVersion("v2.0.0", "abc1234")); // a developer build is left alone
+    assert(!rules::newerVersion("latest", "v1.0.0"));
+    // web form
+    long n;
+    assert(rules::parseNumber("8000", 1, 65535, n) && n == 8000);
+    assert(!rules::parseNumber("", 1, 9, n) && !rules::parseNumber("5x", 1, 9, n) && !rules::parseNumber("10", 1, 9, n));
+    assert(rules::validText("", 0, 5) && rules::validText("", 8, 63) && !rules::validText("", 1, 5));
+    assert(!rules::validText("short", 8, 63) && !rules::validText("a\nb", 0, 9) && !rules::validText("toolong", 0, 5));
+    assert(rules::validRepo("") && rules::validRepo("rommo911/esp32-novastar-temeletry") && rules::validRepo("a-b/c_d.e"));
+    assert(!rules::validRepo("-a/b") && !rules::validRepo("a_b/c") && !rules::validRepo("a/..") && !rules::validRepo("a/"));
+    assert(!rules::validRepo("noslash") && !rules::validRepo("a/b/c") && !rules::validRepo("a/b?x") && !rules::validRepo("/b"));
+    assert(rules::validBroker("") && rules::validBroker("mqtts://h:8883") && !rules::validBroker("http://h"));
+    assert(rules::validTopic("test/stations") && !rules::validTopic("") && !rules::validTopic("a/#"));
+    assert(!rules::validTopic("/a") && !rules::validTopic("a/") && !rules::validTopic("a b") && !rules::validTopic("a/+/b"));
+    for (const char *good : {"192.168.1.50", "h2.local", "broker.example.com", "a", "10.0.0.255", "x-1.example"})
+        assert(rules::validHost(good));
+    for (const char *bad : {"", "192.168.1", "192.168.1.256", "1.2.3.4.5", "-a.com", "a-.com", "a..b", ".a", "a.", "http://a", "a b", "a:80"})
+        assert(!rules::validHost(bad));
+    assert(rules::validBroker("mqtts://broker.example.com:8899") && rules::validBroker("mqtt://10.0.0.2"));
+    for (const char *bad : {"mqtts://", "mqtts://:8883", "mqtts://h:", "mqtts://h:0", "mqtts://h:65536", "mqtts://h:88x",
+                            "mqtts://h: 88", "mqtts://h/path", "h:8883", "mqtts://u@h"})
+        assert(!rules::validBroker(bad));
+    assert(rules::validApn("") && rules::validApn("internet.mtn-sy") && !rules::validApn("a b") && !rules::validApn("a\"b"));
+    assert(rules::validPin("") && rules::validPin("1234") && !rules::validPin("123") && !rules::validPin("12a4") && !rules::validPin("123456789"));
+    long level = -1;
+    assert(rules::parseText("s3cret7 40", "s3cret7", level) == rules::Text::Level && level == 40);
+    assert(rules::parseText("  s3cret7   AuTo \r", "s3cret7", level) == rules::Text::Auto);
+    assert(rules::parseText("guess99 40", "s3cret7", level) == rules::Text::WrongPassword);
+    assert(rules::parseText("S3cret7 40", "s3cret7", level) == rules::Text::WrongPassword);
+    assert(rules::parseText("anything 40", "", level) == rules::Text::WrongPassword);
+    for (const char *other : {"", "s3cret7", "s3cret7 101", "s3cret7 40 now", "Your balance is low", "s3cret7 on"})
+        assert(rules::parseText(other, "s3cret7", level) == rules::Text::Other);
+    const auto texts = rules::parseTextList("\r\n+CMGL: 3,\"REC UNREAD\",\"+100\",,\"d\"\r\ns3cret7 40\r\n+CMGL: 7,\"REC READ\",\"+100\"\r\n\r\n\r\nOK\r\n");
+    assert(texts.size() == 2 && texts[0].index == 3 && texts[0].sender == "+100" && texts[0].body == "s3cret7 40" && texts[1].index == 7 && texts[1].body == "");
+    assert(rules::parseTextList("\r\nOK\r\n").empty());
+    assert(rules::incomingCall("\r\n+CLCC: 1,1,4,0,0,\"+100\",145\r\n\r\nOK\r\n"));
+    assert(!rules::incomingCall("\r\n+CLCC: 1,0,0,1,0\r\nOK\r\n") && !rules::incomingCall("\r\nOK\r\n"));
+    {
+        const uint32_t min = 60000;
+        LinkWatch w;
+        assert(!w.testDue(1000) && !w.testDue(1000 + 2 * min - 1) && w.testDue(1000 + 2 * min));
+        // internet fine: a broker outage, however long, restarts nothing
+        uint32_t now = 1000 + 2 * min;
+        for (int i = 0; i < 100; i++, now += 2 * min)
+        {
+            assert(w.testDue(now) && !w.result(now, true));
+            assert(!w.testDue(now + min));
+        }
+        // internet dead: confirmed once, then restart
+        assert(w.testDue(now) && !w.result(now, false));
+        assert(!w.testDue(now + 29999) && w.testDue(now + 30000) && w.result(now + 30000, false));
+        // still dead after the restart: the next one waits at least 5 minutes
+        uint32_t restarted = now + 30000;
+        for (now = restarted;; now += 1000)
+            if (w.testDue(now) && w.result(now, false))
+                break;
+        assert(now - restarted >= 5 * min && now - restarted < 8 * min);
+        for (int i = 0; i < 6; i++) // the gap stops growing at 30 minutes
+        {
+            restarted = now;
+            for (now += 1000;; now += 1000)
+                if (w.testDue(now) && w.result(now, false))
+                    break;
+        }
+        assert(now - restarted >= 30 * min && now - restarted < 33 * min);
+        w.brokerUp();
+        assert(!w.testDue(now) && w.testDue(now + 2 * min) && !w.result(now + 2 * min, false));
+    }
+    std::puts("ok");
+}
