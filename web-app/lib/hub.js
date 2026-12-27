@@ -6,6 +6,17 @@ export const ID = /^[0-9a-f]{12}$/;
 const MAX_COMMAND = 2999; // bytes the station accepts
 const REPLY_LEAF = { cfg_get: 'config', cal_get: 'calibration', log_get: 'log' };
 const NO_REPLY = new Set(['status']); // answered by telemetry, which carries no request id
+const LEAVES = ['status', 'telemetry', 'response', 'config', 'calibration', 'log'];
+
+// The prefix may be a pattern: "+" is one topic level, a final "#" is any depth.
+function prefixMatcher(pattern) {
+  const want = pattern.split('/');
+  const deep = want.at(-1) === '#';
+  if (deep) want.pop();
+  if (want.includes('#')) throw new Error('TOPIC_PREFIX: "#" can only be the last level');
+  return (levels) => (deep ? levels.length >= Math.max(want.length, 1) : levels.length === want.length) &&
+    want.every((level, i) => level === '+' || level === levels[i]);
+}
 
 export class Refused extends Error {
   constructor(message, status = 409) {
@@ -18,6 +29,7 @@ export class Hub extends EventEmitter {
   constructor({ url, username, password, prefix, timeoutMs = 25000 }) {
     super();
     this.prefix = prefix;
+    this.matches = prefixMatcher(prefix);
     this.timeoutMs = timeoutMs;
     this.stations = new Map();
     this.pending = new Map(); // req -> {id, leaf, resolve, reject}
@@ -39,8 +51,8 @@ export class Hub extends EventEmitter {
   }
 
   #subscribe() {
-    const leaves = ['status', 'telemetry', 'response', 'config', 'calibration', 'log'];
-    const topics = leaves.map((leaf) => `${this.prefix}/+/${leaf}`);
+    // "#" must end a filter, so an any-depth pattern takes everything below it
+    const topics = this.prefix.split('/').at(-1) === '#' ? [this.prefix] : LEAVES.map((leaf) => `${this.prefix}/+/${leaf}`);
     this.client.subscribe(topics, { qos: 1 }, (error, granted) => {
       const refused = error || granted.some((g) => g.qos > 2);
       this.#setLink(!refused, refused ? 'the broker refused the station topics; check the prefix and permissions' : '');
@@ -67,8 +79,11 @@ export class Hub extends EventEmitter {
   }
 
   #message(topic, payload, packet) {
-    const [id, leaf, extra] = topic.slice(this.prefix.length + 1).split('/');
-    if (!ID.test(id) || extra !== undefined) return;
+    const levels = topic.split('/');
+    const leaf = levels.pop();
+    const id = levels.pop();
+    if (!LEAVES.includes(leaf) || !ID.test(id) || !this.matches(levels)) return;
+    const prefix = levels.join('/');
     let data;
     try {
       data = JSON.parse(payload.toString());
@@ -78,6 +93,9 @@ export class Hub extends EventEmitter {
     if (!data || typeof data !== 'object') return;
     if (leaf === 'status') {
       const station = this.#station(id);
+      // a station that moved leaves its old "offline" status retained on the broker
+      if (data.online !== true && station.prefix !== undefined && station.prefix !== prefix) return;
+      station.prefix = prefix;
       const came = data.online === true && !station.online;
       Object.assign(station, { online: data.online === true, name: String(data.name ?? ''), board: data.board, version: data.version });
       this.emit('station', station);
@@ -86,7 +104,7 @@ export class Hub extends EventEmitter {
     } else if (leaf === 'telemetry') {
       if (packet.retain) return;
       const station = this.#station(id);
-      Object.assign(station, { telemetry: data, telemetryAt: Date.now() });
+      Object.assign(station, { prefix, telemetry: data, telemetryAt: Date.now() });
       this.emit('station', station);
     } else if (!packet.retain) {
       const waiting = this.pending.get(data.req);
@@ -96,7 +114,7 @@ export class Hub extends EventEmitter {
   }
 
   #publish(id, message) {
-    if (this.connected) this.client.publish(`${this.prefix}/${id}/cmd`, JSON.stringify(message), { qos: 1, retain: false });
+    if (this.connected) this.client.publish(`${this.stations.get(id).prefix}/${id}/cmd`, JSON.stringify(message), { qos: 1, retain: false });
   }
 
   // Sends one command and returns the station's reply.

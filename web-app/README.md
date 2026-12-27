@@ -20,6 +20,12 @@ listens on this computer.
 
 Give the app its own broker login, limited to `<prefix>/#`.
 
+## Groups
+
+`TOPIC_PREFIX` may be a pattern. With `stations/#`, give each station a `topic`
+setting such as `stations/paris` or `stations/lyon/north`; the list is grouped by
+it. `stations/+` allows exactly one level.
+
 ## Test
 
 `npm test` runs the app against a local `mosquitto` and a simulated station.

@@ -22,6 +22,7 @@ header p.bad { color: #ffb4a8; }
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: calc(100vh - 3.2rem); }
 nav { background: var(--surface); border-right: 1px solid var(--line); }
 nav ul { list-style: none; margin: 0; padding: 0; }
+nav li.group { padding: .7rem .9rem .2rem; color: var(--muted); font-size: .85em; border-bottom: 1px solid var(--line); }
 nav button { width: 100%; display: grid; grid-template-columns: .7rem 1fr auto; gap: .6rem; align-items: center; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .7rem .9rem; }
 nav button[aria-current="true"] { background: var(--concrete); box-shadow: inset 4px 0 var(--sodium); }
 nav small { display: block; color: var(--muted); }

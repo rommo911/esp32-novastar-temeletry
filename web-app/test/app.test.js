@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { after, before, test } from 'node:test';
+import mqtt from 'mqtt';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Hub } from '../lib/hub.js';
 import { createApp } from '../lib/http.js';
@@ -31,6 +32,7 @@ before(async () => {
   broker = spawn(process.env.MOSQUITTO ?? 'mosquitto', ['-p', String(port)], { stdio: 'ignore' });
   await sleep(500);
   const url = `mqtt://127.0.0.1:${port}`;
+  broker.url = url;
   hub = new Hub({ url, prefix: 'test/web', timeoutMs: 800 });
   await once(hub, 'link');
   station = fakeStation({ url, prefix: 'test/web' });
@@ -98,4 +100,29 @@ test('a silent station gives a clear failure', async () => {
   const response = await post({ cmd: 'auto' });
   assert.equal(response.status, 504);
   station.state.silent = false;
+});
+
+test('a prefix pattern finds grouped stations and answers each on its own topic', async () => {
+  const url = broker.url;
+  const near = fakeStation({ url, prefix: 'grp/a', id: '111111111111' });
+  const far = fakeStation({ url, prefix: 'grp/b/north', id: '222222222222' });
+  await Promise.all([near.ready, far.ready]);
+  const deep = new Hub({ url, prefix: 'grp/#', timeoutMs: 800 });
+  const flat = new Hub({ url, prefix: 'grp/+', timeoutMs: 800 });
+  await Promise.all([once(deep, 'link'), once(flat, 'link')]);
+  await sleep(300);
+  assert.deepEqual(deep.list().map((s) => s.prefix), ['grp/a', 'grp/b/north']);
+  assert.deepEqual(flat.list().map((s) => s.prefix), ['grp/a']);
+  await deep.request('222222222222', { cmd: 'brightness', value: 7 });
+  assert.equal(far.state.brightness, 7);
+  assert.equal(near.state.brightness, 40);
+
+  // the same station moved: its old retained "offline" must not hide it
+  const old = mqtt.connect(url);
+  await once(old, 'connect');
+  await old.publishAsync('grp/old/111111111111/status', JSON.stringify({ online: false }), { qos: 1, retain: true });
+  await sleep(300);
+  const station = deep.list()[0];
+  assert.deepEqual([station.prefix, station.online], ['grp/a', true]);
+  await Promise.all([old.endAsync(), near.close(), far.close(), deep.close(), flat.close()]);
 });

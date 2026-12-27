@@ -54,14 +54,18 @@ async function act(button, action, done) {
 const current = () => stations.get(selected);
 
 function renderList() {
-  const items = [...stations.values()].sort((a, b) => a.id.localeCompare(b.id)).map((s) => {
+  const sorted = [...stations.values()].sort((a, b) => a.prefix.localeCompare(b.prefix) || a.id.localeCompare(b.id));
+  const grouped = new Set(sorted.map((s) => s.prefix)).size > 1;
+  const items = sorted.flatMap((s, i) => {
     const level = s.online && s.telemetry?.brightness >= 0 ? `${s.telemetry.brightness}%` : '';
     const button = el('button', { type: 'button', onclick: () => select(s.id) },
       el('span', { className: s.online ? 'dot on' : 'dot', title: s.online ? 'online' : 'offline' }),
       el('span', {}, s.name || s.id, el('small', { textContent: s.online ? 'online' : 'offline' })),
       el('span', { textContent: level }));
     button.setAttribute('aria-current', String(s.id === selected));
-    return el('li', {}, button);
+    const item = el('li', {}, button);
+    if (!grouped || s.prefix === sorted[i - 1]?.prefix) return [item];
+    return [el('li', { className: 'group', textContent: s.prefix }), item];
   });
   $('stations').replaceChildren(...items);
 }
@@ -244,7 +248,7 @@ $('settings').addEventListener('submit', (event) => {
   const keys = Object.keys(values);
   if (!keys.length) return toast('Nothing has been changed.');
   let question = `Change ${keys.join(', ')}? The station will restart.`;
-  if (keys.some((k) => k === 'topic')) question += '\n\nThis app only sees stations under its own topic prefix.';
+  if (keys.some((k) => k === 'topic')) question += '\n\nThis app only sees stations whose topic prefix matches its own setting.';
   if (!confirm(question)) return;
   act(event.submitter, async () => {
     await send('cfg_set', { values });
