@@ -30,7 +30,8 @@ rollback deadline and a restart.
 
 Wi-Fi first: with the Wi-Fi internet cut behind the router, MQTT was on mobile
 data after about 3.5 min and back on Wi-Fi 2 min after it returned; H2 control
-stayed up. The station's web page answers on its Wi-Fi address.
+stayed up. The station's web page answers on its Wi-Fi address. With mobile
+data dead as well, it still returned to Wi-Fi when that recovered.
 
 ## Not tested
 
