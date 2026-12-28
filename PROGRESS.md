@@ -26,7 +26,9 @@ download intact, five modem restarts in a row. Broker outage (nothing restarted)
 and dead mobile internet (modem restarted), both simulated. Web app against the board:
 brightness, auto, settings change with restart, calibration and log reads.
 
-Pushed; CI passes; releases v1.0.0 and v1.1.0 published. Over-the-air update from
+Pushed; CI passes; releases up to v1.2.0 published (v1.2.0: the three boards in
+`boards/`). Over-the-air v1.1.0 to v1.2.0 on the Waveshare board: settings kept,
+new image accepted. Over-the-air update from
 v1.0.0 to v1.1.0 over mobile data: settings kept, image still running after the
 rollback deadline and a restart.
 
