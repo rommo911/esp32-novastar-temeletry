@@ -37,7 +37,8 @@ rollback deadline and a restart.
 1. Call and text the SIM (right password, wrong one, `auto`, text while off).
 2. Release: tag `vX.Y.Z` on `main`; stations with automatic updates take it
    within a day, or send `{"cmd":"update"}`.
-3. Deploy the web app on the homelab behind HTTPS with its own broker login.
+3. Homelab deployment of the web app: a prompt and auto-update script are in
+   `~/station-manager-deploy/` on that machine; not run yet.
 
 ## Open
 
