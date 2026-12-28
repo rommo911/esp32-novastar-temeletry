@@ -35,8 +35,9 @@ stayed up. The station's web page answers on its Wi-Fi address.
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.
-- Leaving Wi-Fi because it is gone or blocks only the broker; a station without
-  a SIM (both covered by host tests or not at all).
+- Leaving Wi-Fi because it is gone, or because only the broker is blocked there:
+  host tests only.
+- A station with no SIM card: not tested.
 - Web app: saving calibration and restart on the real board; Docker image.
 - A real H2 and its sending card.
 - Light sensor, DHT, strip LEDs, buzzer. SIM800C and the generic board.

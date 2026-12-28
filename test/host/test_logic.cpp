@@ -181,26 +181,26 @@ int main()
         assert(absent.update(19999, false, false) == Path::Deciding && absent.update(20000, false, false) == Path::Mobile);
         PathChoice dead; // joined, but two failed tests
         dead.start(0, true, true);
-        assert(dead.testDue(3000, true));
+        assert(dead.testDue(3000, true, true));
         dead.result(3000, false);
-        assert(!dead.testDue(3001, true) && dead.testDue(8000, true));
+        assert(!dead.testDue(3001, true, true) && dead.testDue(8000, true, true));
         dead.result(8000, false);
         assert(dead.path() == Path::Mobile);
 
         PathChoice p;
         p.start(0, true, true);
         p.result(3000, true);
-        assert(p.update(4000, true, true) == Path::Wifi && !p.testDue(100 * min, true));
+        assert(p.update(4000, true, true) == Path::Wifi && !p.testDue(100 * min, true, true));
         // Wi-Fi loses the internet: tested after 2 minutes of silence, twice
         uint32_t now = 100 * min;
         p.update(now, true, false);
-        assert(!p.testDue(now + 2 * min - 1, true) && p.testDue(now + 2 * min, true));
+        assert(!p.testDue(now + 2 * min - 1, true, true) && p.testDue(now + 2 * min, true, true));
         p.result(now += 2 * min, false);
-        assert(p.path() == Path::Wifi && p.testDue(now + 30000, true));
+        assert(p.path() == Path::Wifi && p.testDue(now + 30000, true, true));
         p.result(now += 30000, false);
         assert(p.path() == Path::Mobile);
         // back only after three passes in a row
-        assert(!p.testDue(now + 2 * min - 1, true) && p.testDue(now + 2 * min, true));
+        assert(!p.testDue(now + 2 * min - 1, true, true) && p.testDue(now + 2 * min, true, true));
         p.result(now += 2 * min, true);
         p.result(now += 30000, false);
         p.result(now += 2 * min, true);
@@ -215,7 +215,9 @@ int main()
         assert(p.path() == Path::Wifi && p.update(now + 5 * min - 1, true, false) == Path::Wifi);
         now += 5 * min;
         assert(p.update(now, true, false) == Path::Mobile);
-        assert(!p.testDue(now + 30 * min - 1, true) && p.testDue(now + 30 * min, true));
+        assert(!p.testDue(now + 30 * min - 1, true, true) && p.testDue(now + 30 * min, true, true));
+        // with no mobile data to stay on, Wi-Fi is tried again after the usual 2 minutes
+        assert(!p.testDue(now + 2 * min - 1, true, false) && p.testDue(now + 2 * min, true, false));
         // Wi-Fi dropping out moves to mobile after 30 s; a blip does not
         PathChoice q;
         q.start(0, true, false);

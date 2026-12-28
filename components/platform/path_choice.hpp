@@ -59,7 +59,7 @@ public:
         return current;
     }
 
-    bool testDue(uint32_t now, bool associated) const
+    bool testDue(uint32_t now, bool associated, bool mobileUp) const
     {
         if (!associated)
             return false;
@@ -71,7 +71,8 @@ public:
         case Path::Wifi:
             return down && now - downSince >= SILENT_MS && (!tested || since >= (failures ? CONFIRM_MS : RETEST_MS));
         default:
-            return !(held && now - heldAt < HOLD_MS) && (!tested || since >= (passes ? CONFIRM_MS : RETEST_MS));
+            // the hold only makes sense while mobile data is there to stay on
+            return !(held && mobileUp && now - heldAt < HOLD_MS) && (!tested || since >= (passes ? CONFIRM_MS : RETEST_MS));
         }
     }
 

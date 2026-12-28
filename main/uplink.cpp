@@ -196,7 +196,7 @@ namespace uplink
             {
                 const bool associated = WiFi.status() == WL_CONNECTED;
                 choice.update(millis(), associated, brokerUp);
-                if (choice.testDue(millis(), associated))
+                if (choice.testDue(millis(), associated, simUp))
                 {
                     const bool works = testWifi(choice.path());
                     choice.result(millis(), works);
@@ -231,7 +231,9 @@ namespace uplink
                 lastWanted = wanted;
                 retryAfter = 0;
             }
-            if (!paused && (wanted != running || lost) && millis() - lastAttempt >= retryAfter)
+            // while Wi-Fi is still being tried the modem waits: starting it would block the test
+            if (!paused && path != PathChoice::Path::Deciding && (wanted != running || lost) &&
+                millis() - lastAttempt >= retryAfter)
             {
                 bool done = true;
                 simUp = false; // whatever follows starts by ending the data session
