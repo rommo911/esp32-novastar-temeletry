@@ -1,4 +1,4 @@
-# Progress (2026-12-27)
+# Progress (2026-12-28)
 
 ## Done
 
@@ -21,22 +21,23 @@ download intact, five modem restarts in a row. Broker outage (nothing restarted)
 and dead mobile internet (modem restarted), both simulated. Web app against the board:
 brightness, auto, settings change with restart, calibration and log reads.
 
+Pushed; CI passes; releases v1.0.0 and v1.1.0 published. Over-the-air update from
+v1.0.0 to v1.1.0 over mobile data: settings kept, image still running after the
+rollback deadline and a restart.
+
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.
 - Web app: saving calibration and restart on the real board; Docker image.
 - A real H2 and its sending card.
 - Light sensor, DHT, strip LEDs, buzzer. SIM800C and the generic board.
-- GitHub Actions and over-the-air update: nothing has been pushed.
 
 ## Next
 
 1. Call and text the SIM (right password, wrong one, `auto`, text while off).
-2. When the user says so: squash to one commit and push; check CI.
-3. Over-the-air test: flash a build made with `FW_VERSION=v0.0.1` (a `-dirty` or
-   hash version never updates), then tag `v0.0.2`, send `{"cmd":"update"}` and
-   check the new version, the rollback confirm after 10 minutes and the settings.
-4. Deploy the web app on the homelab behind HTTPS with its own broker login.
+2. Release: tag `vX.Y.Z` on `main`; stations with automatic updates take it
+   within a day, or send `{"cmd":"update"}`.
+3. Deploy the web app on the homelab behind HTTPS with its own broker login.
 
 ## Open
 
