@@ -187,7 +187,7 @@ namespace uplink
         PathChoice choice;
         choice.start(millis(), c.wifiSsid.length() > 0, c.mqttUri.length() > 0);
         PathChoice::Path path = choosesPath() ? PathChoice::Path::Deciding : PathChoice::Path::Mobile;
-        Modem lastWanted = Modem::Off;
+        Modem lastWanted = Modem::Off, running = Modem::Off; // what the modem was last set up for
         uint32_t lastAttempt = 0, retryAfter = 0;
         modem::shutdown(); // it may still be on from before a restart
         while (true)
@@ -213,7 +213,6 @@ namespace uplink
                     {
                         esp_netif_set_default_netif(wifiNetif());
                         esp_sntp_restart();
-                        simUp = false;
                         if (running)
                             reconnectMqtt();
                     }
@@ -226,28 +225,31 @@ namespace uplink
             const Modem wanted = path == PathChoice::Path::Mobile ? Modem::Data
                                  : c.smsPass.length() > 0         ? Modem::Standby
                                                                   : Modem::Off;
-            const Modem actual = simUp ? Modem::Data : modem::registered() ? Modem::Standby : Modem::Off;
+            const bool lost = running == Modem::Data && !simUp;
             if (wanted != lastWanted)
             {
                 lastWanted = wanted;
                 retryAfter = 0;
             }
-            if (!paused && wanted != actual && millis() - lastAttempt >= retryAfter)
+            if (!paused && (wanted != running || lost) && millis() - lastAttempt >= retryAfter)
             {
                 bool done = true;
+                simUp = false; // whatever follows starts by ending the data session
                 if (wanted == Modem::Off)
                 {
                     modem::shutdown();
+                    running = Modem::Off;
                     diag::event("modem off, Wi-Fi has the internet");
                 }
                 else
                 {
                     done = modem::connect(wanted == Modem::Data);
+                    running = done ? wanted : modem::registered() ? Modem::Standby : Modem::Off;
                     if (done && wanted == Modem::Data)
                     {
-                        const bool running = client != nullptr;
+                        const bool started = client != nullptr;
                         simUp = true;
-                        if (running)
+                        if (started)
                             reconnectMqtt();
                     }
                 }
@@ -265,13 +267,13 @@ namespace uplink
             static LinkWatch watch;
             if (brokerUp || paused)
                 watch.brokerUp();
-            else if (simUp && watch.testDue(millis()))
+            else if (simUp && !onWifi && watch.testDue(millis()))
             {
                 const bool internet = modem::internetReachable();
                 if (watch.result(millis(), internet))
                 {
                     diag::event("no internet over mobile data, restarting the modem");
-                    simUp = false;
+                    simUp = false; // seen as lost: the modem is set up again
                     retryAfter = 0;
                 }
                 else if (internet && mqttConfigured())
