@@ -81,7 +81,7 @@ export function historyView(root) {
       hour.setMinutes(0, 0, 0);
       const every = width < 500 ? 6 : 3;
       for (let at = hour.getTime() + 3600000; at <= end; at += 3600000) {
-        if (new Date(at).getHours() % every || x(at) > width - 20 || x(at) < LEFT + 14) continue;
+        if (new Date(at).getHours() % every || x(at) > width - 32 || x(at) < LEFT + 14) continue;
         plot.append(svg('text', { x: x(at), y: HEIGHT - 4, 'text-anchor': 'middle' }, clock(at)));
       }
       let path = '', previous = null;
