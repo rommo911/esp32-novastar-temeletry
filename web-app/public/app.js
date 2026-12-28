@@ -2,7 +2,7 @@ import { historyView } from './chart.js';
 
 const $ = (id) => document.getElementById(id);
 const history24 = historyView($('history'));
-let historyFor = null, historyAt = 0, historySeen = 0;
+let historyFor = null, historySeen = 0;
 const stations = new Map();
 let selected = null;
 let link = { connected: false };
@@ -142,10 +142,9 @@ function renderStation() {
 // fetched when another station is picked, then as its readings arrive
 async function loadHistory(s) {
   const other = historyFor !== s.id;
-  if (!other && (s.telemetryAt === historySeen || Date.now() - historyAt < 20000)) return;
+  if (!other && s.telemetryAt === historySeen) return;
   if (other) history24.show([], Date.now()); // never another station's graph
   historyFor = s.id;
-  historyAt = Date.now();
   historySeen = s.telemetryAt;
   try {
     const response = await fetch(`/api/stations/${s.id}/history`);

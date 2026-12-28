@@ -1,7 +1,7 @@
 // The last 24 hours: one small chart per measure, sharing the time axis and cursor.
 const DAY = 24 * 60 * 60 * 1000;
 const HEIGHT = 120;
-const LEFT = 52, RIGHT = 8, TOP = 8, BOTTOM = 20;
+const LEFT = 52, RIGHT = 12, TOP = 8, BOTTOM = 20;
 
 // column: position in a history row. Light spans dark to full sun, so its scale is logarithmic.
 const MEASURES = [
@@ -85,17 +85,17 @@ export function historyView(root) {
         plot.append(svg('text', { x: x(at), y: HEIGHT - 4, 'text-anchor': 'middle' }, clock(at)));
       }
       let path = '', previous = null;
+      const lone = []; // a reading with no neighbour would be an invisible line
       rows.forEach((row, i) => {
         const v = row[measure.column];
         if (v === null) return (previous = null);
         const joined = previous !== null && row[0] - previous <= gap;
         const next = rows[i + 1];
         path += `${joined ? 'L' : 'M'}${x(row[0]).toFixed(1)} ${y(v).toFixed(1)}`;
-        // a reading with no neighbour would be an invisible line
-        if (!joined && !(next && next[measure.column] !== null && next[0] - row[0] <= gap)) path += 'h0.1';
+        if (!joined && !(next && next[measure.column] !== null && next[0] - row[0] <= gap)) lone.push(svg('circle', { class: 'marker', cx: x(row[0]), cy: y(v), r: 4 }));
         previous = row[0];
       });
-      plot.append(svg('path', { class: 'series', d: path }));
+      plot.append(svg('path', { class: 'series', d: path }), ...lone);
       const line = svg('line', { class: 'cursor', y1: TOP, y2: HEIGHT - BOTTOM });
       const dot = svg('circle', { class: 'marker', r: 4 });
       plot.append(line, dot);

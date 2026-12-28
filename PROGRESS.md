@@ -12,7 +12,8 @@
 - Calls rejected; emergency SMS sets a fixed brightness (`sms_pass`).
 - Dev container, CI and release workflows.
 - Web app in `web-app/` (live state, brightness, settings, calibration, log,
-  24-hour graphs: tested with a simulated station, not pushed yet);
+  24-hour graphs: tested with a simulated day, and with the board for
+  brightness; its light and temperature graphs stay empty without sensors);
   deployed on the homelab.
 - The screen's Wi-Fi is used when it has internet, mobile data as backup
   (`prefer_wifi`).
