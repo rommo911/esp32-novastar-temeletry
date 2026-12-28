@@ -9,7 +9,10 @@
   rollback; event log (`log_get`). Updates from GitHub releases.
 - Calls rejected; emergency SMS sets a fixed brightness (`sms_pass`).
 - Dev container, CI and release workflows.
-- Web app in `web-app/` (live state, brightness, settings, calibration, log).
+- Web app in `web-app/` (live state, brightness, settings, calibration, log);
+  deployed on the homelab.
+- The screen's Wi-Fi is used when it has internet, mobile data as backup
+  (`prefer_wifi`). Not pushed or released yet.
 
 ## Tested on the Waveshare board
 
@@ -25,9 +28,15 @@ Pushed; CI passes; releases v1.0.0 and v1.1.0 published. Over-the-air update fro
 v1.0.0 to v1.1.0 over mobile data: settings kept, image still running after the
 rollback deadline and a restart.
 
+Wi-Fi first: with the Wi-Fi internet cut behind the router, MQTT was on mobile
+data after about 3.5 min and back on Wi-Fi 2 min after it returned; H2 control
+stayed up. The station's web page answers on its Wi-Fi address.
+
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.
+- Leaving Wi-Fi because it is gone or blocks only the broker; a station without
+  a SIM (both covered by host tests or not at all).
 - Web app: saving calibration and restart on the real board; Docker image.
 - A real H2 and its sending card.
 - Light sensor, DHT, strip LEDs, buzzer. SIM800C and the generic board.
@@ -37,8 +46,8 @@ rollback deadline and a restart.
 1. Call and text the SIM (right password, wrong one, `auto`, text while off).
 2. Release: tag `vX.Y.Z` on `main`; stations with automatic updates take it
    within a day, or send `{"cmd":"update"}`.
-3. Homelab deployment of the web app: a prompt and auto-update script are in
-   `~/station-manager-deploy/` on that machine; not run yet.
+3. Push and release the Wi-Fi-first change; the homelab web app updates itself
+   from GitHub.
 
 ## Open
 
