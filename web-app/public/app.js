@@ -213,7 +213,8 @@ async function loadSettings() {
     const groups = GROUPS.map(([title, pattern]) => {
       const mine = left.filter((f) => pattern.test(f.key));
       for (const f of mine) left.splice(left.indexOf(f), 1);
-      return el('fieldset', {}, el('legend', { textContent: title }), ...mine.map(field));
+      // a Wi-Fi only station has no SIM settings
+      return mine.length ? el('fieldset', {}, el('legend', { textContent: title }), ...mine.map(field)) : '';
     });
     const warnings = [];
     if (data.factory_passwords) warnings.push(el('p', { className: 'notice bad', textContent: 'This station still uses a factory password. Change the hotspot and web page passwords.' }));

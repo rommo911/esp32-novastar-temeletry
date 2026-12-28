@@ -1,0 +1,2 @@
+# Classic ESP32 DevKit with a SIM800C module (not released): see sdkconfig.defaults.esp32
+CONFIG_STATION_BOARD_GENERIC=y

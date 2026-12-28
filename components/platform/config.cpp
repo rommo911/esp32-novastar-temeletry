@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "sdkconfig.h"
 #include <Preferences.h>
 #include "esp_mac.h"
 #include "rules.hpp"
@@ -30,10 +31,12 @@ namespace config
         TEXT("h2_pid", "H2 OpenAPI project ID", h2Pid, "", 0, 64),
         NUMBER("h2_device", "H2 device ID", h2Device, "0", 0, 255),
         NUMBER("h2_screen", "H2 screen ID", h2Screen, "0", 0, 255),
+#ifndef CONFIG_STATION_MODEM_NONE
         FLAG("use_sim", "Internet over the SIM (off: over Wi-Fi)", useSim, "1"),
         FLAG("prefer_wifi", "Use Wi-Fi internet when it works, the SIM only as backup", preferWifi, "1"),
         TEXT("apn", "SIM APN", apn, "", 0, 64),
         SECRET("sim_pin", "SIM PIN (none if not locked)", simPin, "", 4, 8),
+#endif
         TEXT("mqtt_uri", "MQTT broker, mqtts://host:8883", mqttUri, "", 0, 128),
         TEXT("mqtt_user", "MQTT user", mqttUser, "", 0, 64),
         SECRET("mqtt_pass", "MQTT password", mqttPass, "", 0, 128),
@@ -42,7 +45,9 @@ namespace config
         {"upd_repo", "Firmware updates from GitHub (owner/name)", Type::Text, &Config::updateRepo, nullptr,
          "rommo911/esp32-novastar-temeletry", 0, 100, false},
         FLAG("upd_auto", "Install new releases automatically", autoUpdate, "1"),
+#ifndef CONFIG_STATION_MODEM_NONE
         SECRET("sms_pass", "Emergency SMS password; when set, texts are read and deleted", smsPass, "", 6, 20),
+#endif
         NUMBER("lux_pct", "Light reading correction for a filter, percent", luxPercent, "100", 1, 100000),
         NUMBER("fb_day", "Brightness by day if the sensor fails", fallbackDay, "80", 0, 100),
         NUMBER("fb_night", "Brightness by night if the sensor fails", fallbackNight, "20", 0, 100),

@@ -1,4 +1,4 @@
-# Pushing a tag like v1.2.0 builds both boards and publishes them as a release.
+# Pushing a tag like v1.2.0 builds every released board and publishes them as a release.
 # Devices pick the new release up by themselves within a day.
 name: Release
 on:
@@ -19,11 +19,11 @@ jobs:
         run: |
           g++ -std=c++17 -Wall -Werror -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/test
           /tmp/test
-      - name: Build both boards
+      - name: Build the released boards
         # dist/ is made first so it belongs to the runner, not to root in the container
         run: |
           mkdir -p dist
-          docker run --rm -e FW_VERSION="$GITHUB_REF_NAME" -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh esp32s3 esp32
+          docker run --rm -e FW_VERSION="$GITHUB_REF_NAME" -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

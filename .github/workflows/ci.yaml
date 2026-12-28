@@ -17,8 +17,8 @@ jobs:
           g++ -std=c++17 -Wall -Werror -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/test
           /tmp/test
           python3 tools/h2_brightness.py --selftest
-      - name: Build both boards
-        run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh esp32s3 esp32
+      - name: Build every board
+        run: docker run --rm -v "$PWD:/project" -w /project espressif/idf:v6.1.1 tools/build.sh waveshare-s3-sim7670g esp32s3-sim800c esp32s3-wifi esp32-sim800c
 
   web-app:
     runs-on: ubuntu-latest

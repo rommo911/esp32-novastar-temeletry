@@ -21,8 +21,9 @@ when that changes.
 ```bash
 g++ -std=c++17 -Wall -Werror -Imain -Icomponents/platform test/host/test_logic.cpp -o /tmp/t && /tmp/t
 . ~/esp/esp-idf/export.sh            # ESP-IDF 6.1.1, or use .devcontainer
-tools/build.sh esp32s3 esp32         # binaries in dist/
-idf.py -B build/esp32s3 -D SDKCONFIG=build/esp32s3/sdkconfig -p /dev/ttyACM0 flash   # keeps settings
+tools/build.sh                       # released boards (boards/), binaries in dist/
+B=build/waveshare-s3-sim7670g
+idf.py -B $B -D SDKCONFIG=$B/sdkconfig -p /dev/ttyACM0 flash   # keeps settings
 ```
 
 After changing `sdkconfig.defaults*`, delete `build/*/sdkconfig`. On WSL attach

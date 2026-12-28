@@ -9,6 +9,14 @@ menu "Station hardware"
             bool "Waveshare ESP32-S3-SIM7670G-4G"
             depends on IDF_TARGET_ESP32S3
 
+        config STATION_BOARD_S3_SIM800
+            bool "ESP32-S3 DevKit with a SIM800C module"
+            depends on IDF_TARGET_ESP32S3
+
+        config STATION_BOARD_S3_WIFI
+            bool "ESP32-S3 DevKit, Wi-Fi only"
+            depends on IDF_TARGET_ESP32S3
+
         config STATION_BOARD_GENERIC
             bool "Generic ESP32 DevKit with a SIM800C module"
             depends on IDF_TARGET_ESP32
@@ -20,6 +28,7 @@ menu "Station hardware"
     choice STATION_MODEM
         prompt "Modem"
         default STATION_MODEM_SIM7600 if STATION_BOARD_WAVESHARE
+        default STATION_MODEM_NONE if STATION_BOARD_S3_WIFI
         default STATION_MODEM_SIM800
 
         config STATION_MODEM_SIM7600
@@ -27,11 +36,16 @@ menu "Station hardware"
         config STATION_MODEM_SIM800
             bool "SIM800C / SIM800L (2G)"
             depends on !STATION_BOARD_WAVESHARE
+        config STATION_MODEM_NONE
+            bool "No modem (Wi-Fi only)"
+            depends on !STATION_BOARD_WAVESHARE
     endchoice
 
     config STATION_BOARD_ID
         string
         default "waveshare-s3-sim7670g" if STATION_BOARD_WAVESHARE
+        default "esp32s3-sim800c" if STATION_BOARD_S3_SIM800
+        default "esp32s3-wifi" if STATION_BOARD_S3_WIFI
         default "esp32-sim800c" if STATION_BOARD_GENERIC
         default "custom"
 
@@ -88,7 +102,7 @@ menu "Station hardware"
     config STATION_LED_COUNT
         int "NeoPixels" if STATION_BOARD_CUSTOM
         range 1 16
-        default 1 if STATION_BOARD_WAVESHARE
+        default 1 if STATION_BOARD_WAVESHARE || STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default 3
     config STATION_LED_RGB_ORDER
         bool "NeoPixel takes red first (default is green first)" if STATION_BOARD_CUSTOM
@@ -97,9 +111,11 @@ menu "Station hardware"
     config STATION_PIN_STRIP
         int "Second NeoPixel strip data (-1: none)" if STATION_BOARD_CUSTOM
         default 14 if STATION_BOARD_WAVESHARE
+        default 38 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default -1
     config STATION_STRIP_COUNT
         int "NeoPixels on the second strip (green first)" if STATION_BOARD_CUSTOM
         range 1 16
+        default 3 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default 2
 endmenu

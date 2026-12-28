@@ -2,7 +2,9 @@
 
 ## Done
 
-- Firmware for Waveshare ESP32-S3-SIM7670G and generic ESP32 + SIM800C.
+- Firmware for Waveshare ESP32-S3-SIM7670G, ESP32-S3 DevKit + SIM800C and
+  ESP32-S3 DevKit Wi-Fi only (`boards/`). Classic ESP32 + SIM800C still builds
+  but is not released.
 - Light sensor, DHT, RTC, LEDs, buzzer, with fallbacks. Aleppo sun table.
 - NovaStar H2 brightness write and read-back.
 - Hotspot web page; settings and calibration over MQTT with validation and
@@ -12,7 +14,7 @@
 - Web app in `web-app/` (live state, brightness, settings, calibration, log);
   deployed on the homelab.
 - The screen's Wi-Fi is used when it has internet, mobile data as backup
-  (`prefer_wifi`). Not pushed or released yet.
+  (`prefer_wifi`).
 
 ## Tested on the Waveshare board
 
@@ -41,15 +43,13 @@ data dead as well, it still returned to Wi-Fi when that recovered.
 - A station with no SIM card: not tested.
 - Web app: saving calibration and restart on the real board; Docker image.
 - A real H2 and its sending card.
-- Light sensor, DHT, strip LEDs, buzzer. SIM800C and the generic board.
+- Light sensor, DHT, strip LEDs, buzzer.
+- Both dev kit builds and anything on a SIM800C: built only.
 
 ## Next
 
 1. Call and text the SIM (right password, wrong one, `auto`, text while off).
-2. Release: tag `vX.Y.Z` on `main`; stations with automatic updates take it
-   within a day, or send `{"cmd":"update"}`.
-3. Push and release the Wi-Fi-first change; the homelab web app updates itself
-   from GitHub.
+2. Try the two dev kit builds on real boards.
 
 ## Open
 

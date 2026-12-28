@@ -4,28 +4,34 @@ A station for large outdoor LED screens driven by a NovaStar H2. It measures
 ambient light and sets the screen brightness through the H2's OpenAPI, to save
 power, and reports light, temperature and humidity over MQTT.
 
-**Not yet tested on hardware or against an H2.**
+**Tested on the Waveshare board against a stand-in for the H2; not yet on a real H2.**
 
 ## Boards
 
-| Target | Board | Modem | Flash |
-|--------|-------|-------|-------|
-| `esp32s3` | Waveshare ESP32-S3-SIM7670G-4G | on board, 4G | 16 MB |
-| `esp32` | Generic ESP32 DevKit | SIM800C module, 2G only | 4 MB |
-| either | your own wiring | menuconfig > Station hardware > Custom | |
+| Board (release file name) | Modem | Flash used | Tested |
+|---------------------------|-------|-----------|--------|
+| `waveshare-s3-sim7670g`: Waveshare ESP32-S3-SIM7670G-4G | on board, 4G | 16 MB | yes |
+| `esp32s3-sim800c`: ESP32-S3 DevKit and a SIM800C module | 2G | 4 MB | built only |
+| `esp32s3-wifi`: ESP32-S3 DevKit | none, Wi-Fi only | 4 MB | built only |
 
-Custom wiring builds do not install releases, which would replace your pins.
+A classic ESP32 DevKit with a SIM800C (`esp32-sim800c`) still builds from
+source but is no longer released. For your own wiring use menuconfig > Station
+hardware > Custom; such builds do not install releases, which would replace
+your pins.
 
 ## Wiring
 
-| Part | Waveshare | Generic ESP32 |
-|------|-----------|---------------|
-| APDS-9900 and DS3231: SDA, SCL | 39, 41 | 21, 22 |
-| DHT22 data (10k pull-up to 3V3) | 42 | 27 |
-| Passive buzzer, through a transistor | 21 | 25 |
-| NeoPixel data | on board (38), plus two pixels on 14 | 26, three pixels |
-| SIM800C: its RXD, its TXD | | 17, 16 |
-| SIM800C PWRKEY, through an NPN transistor | | 4 |
+| Part | Waveshare | ESP32-S3 DevKit | Classic ESP32 |
+|------|-----------|-----------------|---------------|
+| APDS-9900 and DS3231: SDA, SCL | 39, 41 | 8, 9 | 21, 22 |
+| DHT22 data (10k pull-up to 3V3) | 42 | 10 | 27 |
+| Passive buzzer, through a transistor | 21 | 11 | 25 |
+| NeoPixels | on board (38), two more on 14 | on board; three more on 38 | 26, three |
+| SIM800C: its RXD, its TXD | | 17, 18 | 17, 16 |
+| SIM800C PWRKEY, through an NPN transistor | | 4 | 4 |
+
+The DevKitC-1 has its own pixel on GPIO48 (version 1.0) or 38 (version 1.1);
+both are driven. The Wi-Fi only build leaves the SIM800C pins unused.
 
 **SIM800C:** feed it its own supply of about 4 V that can deliver 2 A bursts,
 with a large capacitor close to it and a common ground. Its logic is 2.8 V, so
@@ -41,12 +47,18 @@ calibration tables that reach daylight values.
 
 ## Build and flash
 
-In the dev container, or any ESP-IDF 6.1 shell:
+A new board needs only its `weather-station-<board>-first-flash.bin` from the
+latest release, written at address 0:
 
 ```sh
-idf.py set-target esp32s3      # or esp32
-idf.py build flash monitor
-tools/build.sh esp32s3 esp32   # both, with release files in dist/
+esptool --port /dev/ttyACM0 write-flash 0x0 weather-station-<board>-first-flash.bin
+```
+
+From source, in the dev container or any ESP-IDF 6.1 shell:
+
+```sh
+tools/build.sh esp32s3-wifi    # a board from boards/; none: all released ones
+idf.py -B build/esp32s3-wifi -p /dev/ttyACM0 flash monitor
 ```
 
 Host tests:
@@ -119,7 +131,7 @@ survive restarts and updates. A saturated sensor counts as the last row.
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-GitHub Actions builds both boards and publishes a release. Each station checks
+GitHub Actions builds the three released boards and publishes one release. Each station checks
 about two minutes after start and then daily, and installs a higher version of
 its own board's file. A new image that cannot get back to MQTT within ten
 minutes is rolled back and not tried again. Flash `*-first-flash.bin` at address
