@@ -221,7 +221,9 @@ namespace rules
     {
         if (*text == 'v')
             text++;
-        return sscanf(text, "%d.%d.%d", &v[0], &v[1], &v[2]) == 3;
+        // nothing may follow: "v1.0.0-5-gabc" is a developer's build, not v1.0.0
+        int used = 0;
+        return sscanf(text, "%d.%d.%d%n", &v[0], &v[1], &v[2], &used) == 3 && text[used] == '\0';
     }
 
     // true only if both are versions and the candidate is higher

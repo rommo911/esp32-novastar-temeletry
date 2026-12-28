@@ -94,7 +94,8 @@ int main()
     assert(!rules::newerVersion("v1.9.0", "v1.10.0"));
     assert(!rules::newerVersion("v1.2.0", "v1.2.0"));
     assert(!rules::newerVersion("v1.2.0", "v1.2.0-3-gabc123-dirty"));
-    assert(rules::newerVersion("v2.0.0", "v1.2.0-3-gabc123"));
+    assert(!rules::newerVersion("v2.0.0", "v1.2.0-3-gabc123"));
+    assert(!rules::newerVersion("v2.0.0", "v1.2.0-dirty"));
     assert(!rules::newerVersion("v2.0.0", "abc1234")); // a developer build is left alone
     assert(!rules::newerVersion("latest", "v1.0.0"));
     // web form

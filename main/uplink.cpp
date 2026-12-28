@@ -203,6 +203,8 @@ namespace uplink
                 }
                 if (choice.path() != path)
                 {
+                    // a client started by this change connects by itself
+                    const bool running = client != nullptr;
                     path = choice.path();
                     onWifi = path == PathChoice::Path::Wifi;
                     deciding = false;
@@ -212,7 +214,8 @@ namespace uplink
                         esp_netif_set_default_netif(wifiNetif());
                         esp_sntp_restart();
                         simUp = false;
-                        reconnectMqtt();
+                        if (running)
+                            reconnectMqtt();
                     }
                 }
                 if (onWifi && esp_netif_get_default_netif() != wifiNetif())
@@ -242,8 +245,10 @@ namespace uplink
                     done = modem::connect(wanted == Modem::Data);
                     if (done && wanted == Modem::Data)
                     {
+                        const bool running = client != nullptr;
                         simUp = true;
-                        reconnectMqtt();
+                        if (running)
+                            reconnectMqtt();
                     }
                 }
                 lastAttempt = millis();
