@@ -179,6 +179,9 @@ static String telemetry()
     doc["h2_ok"] = h2Ok;
     doc["sms_ready"] = config::get().smsPass.length() > 0 && uplink::textsWork();
     doc["wifi_rssi"] = WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0;
+    if (WiFi.status() == WL_CONNECTED)
+        doc["wifi_ip"] = WiFi.localIP().toString(); // the station's own web page
+    doc["internet"] = uplink::internet();
     doc["uptime_s"] = millis() / 1000;
     String json;
     serializeJson(doc, json);

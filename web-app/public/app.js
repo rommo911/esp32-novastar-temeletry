@@ -119,6 +119,12 @@ function renderStation() {
     row('Temperature', t.dht_ok ? `${t.temperature_c} °C` : 'sensor not available', !t.dht_ok);
     row('Humidity', t.dht_ok ? `${t.humidity_pct}%` : 'sensor not available', !t.dht_ok);
     row('Wi-Fi', t.wifi_rssi ? `${t.wifi_rssi} dBm` : 'not connected', !t.wifi_rssi);
+    row('Internet', { wifi: 'over Wi-Fi', mobile: 'over mobile data', none: 'none' }[t.internet] ?? 'not reported', t.internet === 'none');
+    // only a plain address becomes a link
+    if (/^(\d{1,3}\.){3}\d{1,3}$/.test(t.wifi_ip ?? '')) {
+      const page = el('a', { href: `http://${t.wifi_ip}/`, target: '_blank', rel: 'noopener noreferrer', textContent: t.wifi_ip });
+      rows.push(el('div', {}, el('dt', { textContent: 'Station web page' }), el('dd', {}, page)));
+    }
     row('Clock', t.clock === 'ntp' ? 'from the internet' : t.clock === 'rtc' ? 'from the backup clock' : t.clock, t.clock === 'none');
     row('Calibration', `profile ${t.profile}`);
     row('Emergency SMS', t.sms_ready ? 'on' : 'off');
@@ -166,7 +172,7 @@ function openTab(name) {
 const GROUPS = [
   ['Screen and H2 player', /^(name|h2_)/],
   ['Wi-Fi and station access', /^(wifi_|ap_|web_|ota_)/],
-  ['Mobile data and SMS', /^(use_sim|apn|sim_pin|sms_pass)/],
+  ['Mobile data and SMS', /^(use_sim|prefer_wifi|apn|sim_pin|sms_pass)/],
   ['Server', /^(mqtt_|topic)/],
   ['Behaviour', /./],
 ];

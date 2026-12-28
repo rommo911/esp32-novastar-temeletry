@@ -9,6 +9,8 @@ when that changes.
 ## Rules
 
 - **Never push, tag or publish a release unless the user says so.**
+- **Pull from GitHub before starting a change** (`git pull --rebase`): other
+  agents push here too.
 - Push as **one commit**: squash local work onto `origin/main` first.
 - Nothing private in the tree: no passwords, broker or network names, chip IDs.
   Check with `git grep` before pushing.

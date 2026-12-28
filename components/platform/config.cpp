@@ -31,6 +31,7 @@ namespace config
         NUMBER("h2_device", "H2 device ID", h2Device, "0", 0, 255),
         NUMBER("h2_screen", "H2 screen ID", h2Screen, "0", 0, 255),
         FLAG("use_sim", "Internet over the SIM (off: over Wi-Fi)", useSim, "1"),
+        FLAG("prefer_wifi", "Use Wi-Fi internet when it works, the SIM only as backup", preferWifi, "1"),
         TEXT("apn", "SIM APN", apn, "", 0, 64),
         SECRET("sim_pin", "SIM PIN (none if not locked)", simPin, "", 4, 8),
         TEXT("mqtt_uri", "MQTT broker, mqtts://host:8883", mqttUri, "", 0, 128),

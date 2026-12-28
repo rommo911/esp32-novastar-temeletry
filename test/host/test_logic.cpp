@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include "link_watch.hpp"
+#include "path_choice.hpp"
 
 static logic::Profile table()
 {
@@ -161,6 +162,65 @@ int main()
         assert(now - restarted >= 30 * min && now - restarted < 33 * min);
         w.brokerUp();
         assert(!w.testDue(now) && w.testDue(now + 2 * min) && !w.result(now + 2 * min, false));
+    }
+    {
+        std::string host;
+        long port = 0;
+        assert(rules::brokerEndpoint("mqtts://broker.example.com:8899", host, port) && host == "broker.example.com" && port == 8899);
+        assert(rules::brokerEndpoint("mqtts://a.b", host, port) && port == 8883 && rules::brokerEndpoint("mqtt://a.b", host, port) && port == 1883);
+        assert(!rules::brokerEndpoint("", host, port) && !rules::brokerEndpoint("http://a.b", host, port));
+
+        using Path = PathChoice::Path;
+        const uint32_t min = 60000;
+        PathChoice none; // no Wi-Fi configured: mobile at once
+        none.start(0, false, true);
+        assert(none.update(1, false, false) == Path::Mobile);
+        PathChoice absent;
+        absent.start(0, true, true);
+        assert(absent.update(19999, false, false) == Path::Deciding && absent.update(20000, false, false) == Path::Mobile);
+        PathChoice dead; // joined, but two failed tests
+        dead.start(0, true, true);
+        assert(dead.testDue(3000, true));
+        dead.result(3000, false);
+        assert(!dead.testDue(3001, true) && dead.testDue(8000, true));
+        dead.result(8000, false);
+        assert(dead.path() == Path::Mobile);
+
+        PathChoice p;
+        p.start(0, true, true);
+        p.result(3000, true);
+        assert(p.update(4000, true, true) == Path::Wifi && !p.testDue(100 * min, true));
+        // Wi-Fi loses the internet: tested after 2 minutes of silence, twice
+        uint32_t now = 100 * min;
+        p.update(now, true, false);
+        assert(!p.testDue(now + 2 * min - 1, true) && p.testDue(now + 2 * min, true));
+        p.result(now += 2 * min, false);
+        assert(p.path() == Path::Wifi && p.testDue(now + 30000, true));
+        p.result(now += 30000, false);
+        assert(p.path() == Path::Mobile);
+        // back only after three passes in a row
+        assert(!p.testDue(now + 2 * min - 1, true) && p.testDue(now + 2 * min, true));
+        p.result(now += 2 * min, true);
+        p.result(now += 30000, false);
+        p.result(now += 2 * min, true);
+        p.result(now += 30000, true);
+        assert(p.path() == Path::Mobile);
+        p.result(now += 30000, true);
+        assert(p.path() == Path::Wifi);
+        // internet works but the broker does not answer over Wi-Fi: try mobile, then hold off
+        p.update(now, true, false);
+        for (int i = 0; i < 2; i++)
+            p.result(now + 2 * min, true);
+        assert(p.path() == Path::Wifi && p.update(now + 5 * min - 1, true, false) == Path::Wifi);
+        now += 5 * min;
+        assert(p.update(now, true, false) == Path::Mobile);
+        assert(!p.testDue(now + 30 * min - 1, true) && p.testDue(now + 30 * min, true));
+        // Wi-Fi dropping out moves to mobile after 30 s; a blip does not
+        PathChoice q;
+        q.start(0, true, false);
+        q.result(3000, true);
+        assert(q.update(10000, false, false) == Path::Wifi && q.update(20000, true, false) == Path::Wifi);
+        assert(q.update(30000, false, false) == Path::Wifi && q.update(60000, false, false) == Path::Mobile);
     }
     std::puts("ok");
 }

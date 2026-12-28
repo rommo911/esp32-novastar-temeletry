@@ -114,6 +114,19 @@ namespace rules
         return validHost(host, colon - host) && colon[1] >= '0' && colon[1] <= '9' && parseNumber(colon + 1, 1, 65535, port);
     }
 
+    // host and port of a broker address that passed validBroker
+    inline bool brokerEndpoint(const char *uri, std::string &host, long &port)
+    {
+        const bool tls = strncmp(uri, "mqtts://", 8) == 0;
+        if (!*uri || !validBroker(uri))
+            return false;
+        const char *from = uri + (tls ? 8 : 7);
+        const char *colon = strchr(from, ':');
+        host = colon ? std::string(from, colon - from) : std::string(from);
+        port = tls ? 8883 : 1883;
+        return !colon || parseNumber(colon + 1, 1, 65535, port);
+    }
+
     inline bool validApn(const char *apn) { return only(apn, strlen(apn), ".-_"); }
 
     inline bool validPin(const char *pin)

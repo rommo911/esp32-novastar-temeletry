@@ -8,12 +8,17 @@
 #include "esp_netif.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "esp_sntp.h"
 #include "mqtt_client.h"
 #include "board.hpp"
 #include "config.hpp"
 #include "diag.hpp"
 #include "link_watch.hpp"
 #include "modem.hpp"
+#include "path_choice.hpp"
+#include "probe.hpp"
+#include "rules.hpp"
 
 namespace uplink
 {
@@ -22,6 +27,8 @@ namespace uplink
     static std::atomic<bool> simUp{false}, brokerUp{false}, paused{false}, subscribed{false};
     static esp_mqtt_client_handle_t client = nullptr;
     static QueueHandle_t commands, texts;
+    static SemaphoreHandle_t clientLock; // the updater and the sim task both stop and start it
+    static std::atomic<bool> onWifi{false}, deciding{false};
     static String commandTopic, statusTopic;
 
     static String topic(const char *leaf)
@@ -134,23 +141,118 @@ namespace uplink
             free(copy);
     }
 
+    static bool choosesPath()
+    {
+        const config::Config &c = config::get();
+        return c.useSim && c.preferWifi;
+    }
+
+    static esp_netif_t *wifiNetif() { return esp_netif_get_handle_from_ifkey("WIFI_STA_DEF"); }
+
+    // the old connection died with the old route: do not wait for it to time out
+    static void reconnectMqtt()
+    {
+        xSemaphoreTake(clientLock, portMAX_DELAY);
+        brokerUp = subscribed = false;
+        if (client && !paused)
+        {
+            esp_mqtt_client_disconnect(client);
+            esp_mqtt_client_reconnect(client);
+        }
+        xSemaphoreGive(clientLock);
+    }
+
+    static bool testWifi(PathChoice::Path path)
+    {
+        std::string host;
+        long port;
+        // to come back from mobile, Wi-Fi has to reach the broker itself
+        if (path == PathChoice::Path::Mobile && rules::brokerEndpoint(config::get().mqttUri.c_str(), host, port))
+            return probe::tcp(wifiNetif(), host.c_str(), port);
+        return probe::internet(wifiNetif());
+    }
+
     // Owns the modem: nothing else may talk to it.
     static void simTask(void *)
     {
         esp_event_handler_register(IP_EVENT, IP_EVENT_PPP_LOST_IP, onIpLost, nullptr);
         modem::onText(queueText);
+        enum class Modem
+        {
+            Off,
+            Standby, // registered, for calls and texts
+            Data
+        };
+        const config::Config &c = config::get();
+        PathChoice choice;
+        choice.start(millis(), c.wifiSsid.length() > 0, c.mqttUri.length() > 0);
+        PathChoice::Path path = choosesPath() ? PathChoice::Path::Deciding : PathChoice::Path::Mobile;
+        Modem lastWanted = Modem::Off;
         uint32_t lastAttempt = 0, retryAfter = 0;
+        modem::shutdown(); // it may still be on from before a restart
         while (true)
         {
-            if (!paused && !simUp && millis() - lastAttempt >= retryAfter)
+            if (choosesPath() && !paused)
             {
-                if (modem::connect())
+                const bool associated = WiFi.status() == WL_CONNECTED;
+                choice.update(millis(), associated, brokerUp);
+                if (choice.testDue(millis(), associated))
                 {
-                    simUp = true;
+                    const bool works = testWifi(choice.path());
+                    choice.result(millis(), works);
+                }
+                if (choice.path() != path)
+                {
+                    path = choice.path();
+                    onWifi = path == PathChoice::Path::Wifi;
+                    deciding = false;
+                    diag::event("internet over %s", onWifi ? "Wi-Fi" : "mobile data");
+                    if (onWifi)
+                    {
+                        esp_netif_set_default_netif(wifiNetif());
+                        esp_sntp_restart();
+                        simUp = false;
+                        reconnectMqtt();
+                    }
+                }
+                if (onWifi && esp_netif_get_default_netif() != wifiNetif())
+                    esp_netif_set_default_netif(wifiNetif());
+            }
+
+            // with Wi-Fi doing the work the modem is off, unless emergency texts are wanted
+            const Modem wanted = path == PathChoice::Path::Mobile ? Modem::Data
+                                 : c.smsPass.length() > 0         ? Modem::Standby
+                                                                  : Modem::Off;
+            const Modem actual = simUp ? Modem::Data : modem::registered() ? Modem::Standby : Modem::Off;
+            if (wanted != lastWanted)
+            {
+                lastWanted = wanted;
+                retryAfter = 0;
+            }
+            if (!paused && wanted != actual && millis() - lastAttempt >= retryAfter)
+            {
+                bool done = true;
+                if (wanted == Modem::Off)
+                {
+                    modem::shutdown();
+                    diag::event("modem off, Wi-Fi has the internet");
+                }
+                else
+                {
+                    done = modem::connect(wanted == Modem::Data);
+                    if (done && wanted == Modem::Data)
+                    {
+                        simUp = true;
+                        reconnectMqtt();
+                    }
                 }
                 lastAttempt = millis();
-                // registered but no data: stay on for a while, texts still arrive
-                retryAfter = simUp ? 0 : modem::registered() ? 5 * 60 * 1000 : 60 * 1000;
+                // registered but no data: stay on for a while, texts still arrive.
+                // As a mere standby, a missing SIM is not worth retrying often.
+                retryAfter = done ? 0
+                             : wanted == Modem::Standby ? 30 * 60 * 1000
+                             : modem::registered()      ? 5 * 60 * 1000
+                                                        : 60 * 1000;
             }
             modem::poll();
             vTaskDelay(pdMS_TO_TICKS(2000));
@@ -177,6 +279,8 @@ namespace uplink
     {
         commands = xQueueCreate(4, sizeof(char *));
         texts = xQueueCreate(4, sizeof(char *));
+        clientLock = xSemaphoreCreateMutex();
+        deciding = choosesPath();
         esp_netif_init();
         esp_event_loop_create_default();
         if (config::get().useSim)
@@ -185,7 +289,15 @@ namespace uplink
 
     bool connected()
     {
-        return config::get().useSim ? simUp.load() : WiFi.status() == WL_CONNECTED;
+        const bool wifi = !config::get().useSim || onWifi;
+        return wifi ? WiFi.status() == WL_CONNECTED : !deciding && simUp;
+    }
+
+    const char *internet()
+    {
+        if (!connected())
+            return "none";
+        return !config::get().useSim || onWifi ? "wifi" : "mobile";
     }
 
     bool mqttConfigured() { return config::get().mqttUri.length() > 0; }
@@ -237,17 +349,18 @@ namespace uplink
 
     void pause(bool on)
     {
-        if (paused == on)
-            return;
-        paused = on;
-        if (!client)
-            return;
-        if (on)
+        xSemaphoreTake(clientLock, portMAX_DELAY);
+        if (paused != on)
         {
-            esp_mqtt_client_stop(client);
-            brokerUp = subscribed = false;
+            paused = on;
+            if (client && on)
+            {
+                esp_mqtt_client_stop(client);
+                brokerUp = subscribed = false;
+            }
+            else if (client)
+                esp_mqtt_client_start(client);
         }
-        else
-            esp_mqtt_client_start(client);
+        xSemaphoreGive(clientLock);
     }
 }

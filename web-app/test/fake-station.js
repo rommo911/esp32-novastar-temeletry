@@ -14,6 +14,7 @@ export function fakeStation({ url, username, password, prefix, id = 'aabbccddeef
     { key: 'wifi_pass', label: 'Wi-Fi password', type: 'secret', min: 8, max: 63, set: true },
     { key: 'h2_host', label: 'H2 address', type: 'text', min: 0, max: 63, value: '192.168.1.60' },
     { key: 'use_sim', label: 'Use the SIM for internet', type: 'flag', min: 0, max: 1, value: true },
+    { key: 'prefer_wifi', label: 'Use Wi-Fi internet when it works', type: 'flag', min: 0, max: 1, value: true },
     { key: 'mqtt_uri', label: 'MQTT broker', type: 'text', min: 0, max: 128, value: 'mqtts://broker.example.com:8883' },
     { key: 'upd_repo', label: 'Firmware updates from GitHub', type: 'text', min: 0, max: 100, value: 'owner/name', read_only: true },
     { key: 'tele_s', label: 'Telemetry every, seconds', type: 'number', min: 30, max: 86400, value: 300 },
@@ -22,7 +23,7 @@ export function fakeStation({ url, username, password, prefix, id = 'aabbccddeef
   const telemetry = () => publish('telemetry', {
     id, brightness: state.brightness, h2_brightness: state.brightness, h2_confirmed: true, h2_ok: true, basis: state.basis,
     lux: 850.5, sensor_ok: true, saturated: false, dht_ok: true, temperature_c: 24.5, humidity_pct: 40, wifi_rssi: -58,
-    clock: 'ntp', profile: state.profile, sms_ready: false, uptime_s: 5400, update: 'up to date',
+    clock: 'ntp', internet: 'wifi', wifi_ip: '192.168.1.77', profile: state.profile, sms_ready: false, uptime_s: 5400, update: 'up to date',
     config_trial: false, config_rolled_back: false,
   });
 

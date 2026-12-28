@@ -36,9 +36,18 @@ each user its own broker login limited to its topics.
 
 Calibration rows start at 0 and join without gaps, 16 at most.
 
+## Wi-Fi or mobile data
+
+With `use_sim` and `prefer_wifi` on (the default) the station uses the screen's
+Wi-Fi when it has internet. The modem is then off, or, if `sms_pass` is set,
+registered without data so calls and texts still work. It moves to mobile data
+when Wi-Fi is gone for 30 s, fails two internet tests, or cannot reach the
+broker for 5 minutes. It returns when Wi-Fi reaches the broker three times in a
+row. `prefer_wifi` off means mobile data only; `use_sim` off, Wi-Fi only.
+
 ## Outages
 
-If the broker cannot be reached for 2 minutes the station tests the internet over
+On mobile data, if the broker cannot be reached for 2 minutes the station tests the internet over
 mobile data. Working internet means a broker outage: nothing is restarted and the
 screen stays under control. No internet, twice, restarts the modem; further
 restarts grow apart to 30 minutes. A settings change on trial still rolls back
@@ -79,7 +88,9 @@ H2 has accepted one), `basis` (`sensor`, `manual`, `sms`, `sun-table`, `no-clock
 `sms_ready`, `lux` (when the sensor works), `sensor_ok`, `saturated`, `profile`,
 `temperature_c`, `humidity_pct`, `dht_ok`, `rtc_ok`, `clock` (`ntp`, `rtc`,
 `manual`, `none`), `h2_ok`, `h2_brightness` and `h2_screen_brightness` (read back
-from the H2), `h2_confirmed`, `wifi_rssi` (0: not connected), `config_trial`,
+from the H2), `h2_confirmed`, `wifi_rssi` (0: not connected),
+`wifi_ip` (where the station's own web page answers), `internet` (`wifi`,
+`mobile`, `none`), `config_trial`,
 `config_rolled_back`.
 
 ## Calls and emergency SMS

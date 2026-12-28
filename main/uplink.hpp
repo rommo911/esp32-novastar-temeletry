@@ -1,4 +1,4 @@
-// Internet side: the 4G link and MQTT. Every topic carries the device's own ID:
+// Internet side: Wi-Fi or the mobile link, and MQTT. Every topic carries the device's own ID:
 // <prefix>/<id>/{cmd,telemetry,calibration,response,status}
 #pragma once
 #include <Arduino.h>
@@ -7,6 +7,7 @@ namespace uplink
 {
     void begin();
     bool connected();        // internet is up
+    const char *internet();  // "wifi", "mobile" or "none"
     bool mqttConfigured();
     bool mqttReady();        // connected to the broker; also starts the client
     bool nextText(String &sender, String &text); // SMS received by the modem

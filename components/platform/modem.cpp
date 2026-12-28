@@ -12,11 +12,11 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "lwip/netdb.h"
-#include "lwip/sockets.h"
 #include "board.hpp"
 #include "config.hpp"
 #include "diag.hpp"
 #include "rules.hpp"
+#include "probe.hpp"
 
 using esp_modem::command_result;
 
@@ -94,38 +94,6 @@ namespace modem
         xEventGroupSetBits(events, GOT_IP);
     }
 
-    // a TCP connection that must leave through the modem, never through Wi-Fi
-    static bool reaches(const char *address, uint16_t port, const ifreq &through)
-    {
-        const int s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (s < 0)
-            return false;
-        bool connected = false;
-        sockaddr_in to = {};
-        to.sin_family = AF_INET;
-        to.sin_port = htons(port);
-        to.sin_addr.s_addr = inet_addr(address);
-        if (setsockopt(s, SOL_SOCKET, SO_BINDTODEVICE, &through, sizeof(through)) == 0 &&
-            fcntl(s, F_SETFL, O_NONBLOCK) == 0)
-        {
-            if (connect(s, reinterpret_cast<sockaddr *>(&to), sizeof(to)) == 0)
-                connected = true;
-            else if (errno == EINPROGRESS)
-            {
-                fd_set writable;
-                FD_ZERO(&writable);
-                FD_SET(s, &writable);
-                timeval limit = {8, 0}; // 2G is slow
-                int error = -1;
-                socklen_t length = sizeof(error);
-                connected = select(s + 1, nullptr, &writable, nullptr, &limit) == 1 &&
-                            getsockopt(s, SOL_SOCKET, SO_ERROR, &error, &length) == 0 && error == 0;
-            }
-        }
-        close(s);
-        return connected;
-    }
-
     static bool resolves(const char *name)
     {
         addrinfo hints = {}, *found = nullptr;
@@ -138,11 +106,7 @@ namespace modem
 
     bool internetReachable()
     {
-        ifreq through = {};
-        if (!netif || esp_netif_get_netif_impl_name(netif, through.ifr_name) != ESP_OK)
-            return false;
-        const bool address = reaches("8.8.8.8", 53, through) || reaches("1.1.1.1", 443, through) ||
-                             reaches("9.9.9.9", 443, through);
+        const bool address = probe::internet(netif);
         const bool names = address && (resolves("google.com") || resolves("cloudflare.com"));
         diag::event("internet test: %s", !address ? "nothing reachable" : !names ? "names do not resolve" : "ok");
         return names;
@@ -216,7 +180,7 @@ namespace modem
         return false;
     }
 
-    static bool bringUp()
+    static bool bringUp(bool withData)
     {
         output(board::MODEM_ENABLE, HIGH);
         output(board::MODEM_DTR, LOW);
@@ -279,6 +243,11 @@ namespace modem
             ask("AT+GSMBUSY=1"); // refuse every call
         commandsWork = true;
         readTexts(); // before data: this must work when data does not
+        if (!withData)
+        {
+            diag::event("modem on standby for calls and texts, no mobile data");
+            return true;
+        }
 
         xEventGroupClearBits(events, GOT_IP);
         if (!multiplexFailed)
@@ -315,7 +284,7 @@ namespace modem
         return true;
     }
 
-    bool connect()
+    bool connect(bool withData)
     {
         if (!events)
         {
@@ -325,7 +294,7 @@ namespace modem
             esp_event_handler_register(IP_EVENT, IP_EVENT_PPP_GOT_IP, onIp, nullptr);
         }
         shutdown();
-        if (bringUp())
+        if (bringUp(withData))
             return true;
         if (!commandsWork) // nothing left to listen with
             shutdown();

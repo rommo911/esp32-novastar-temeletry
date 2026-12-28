@@ -7,7 +7,8 @@ namespace modem
     using TextHandler = void (*)(const char *sender, const char *text);
 
     void onText(TextHandler handler); // called from poll() and connect()
-    bool connect();    // power on, register and bring up PPP; takes up to a few minutes
+    // power on and register, and with data bring up PPP; takes up to a few minutes
+    bool connect(bool withData);
     bool registered(); // on the network, even if data did not start
     bool textsWork();  // the modem accepts commands, so calls and texts are seen
     void poll();       // reject calls, read texts; call every few seconds from the same task
