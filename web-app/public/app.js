@@ -1,4 +1,8 @@
+import { historyView } from './chart.js';
+
 const $ = (id) => document.getElementById(id);
+const history24 = historyView($('history'));
+let historyFor = null, historyAt = 0, historySeen = 0;
 const stations = new Map();
 let selected = null;
 let link = { connected: false };
@@ -132,6 +136,25 @@ function renderStation() {
     row('Last update check', t.update ?? '');
   }
   $('readings').replaceChildren(...rows);
+  loadHistory(s);
+}
+
+// fetched when another station is picked, then as its readings arrive
+async function loadHistory(s) {
+  const other = historyFor !== s.id;
+  if (!other && (s.telemetryAt === historySeen || Date.now() - historyAt < 20000)) return;
+  if (other) history24.show([], Date.now()); // never another station's graph
+  historyFor = s.id;
+  historyAt = Date.now();
+  historySeen = s.telemetryAt;
+  try {
+    const response = await fetch(`/api/stations/${s.id}/history`);
+    if (!response.ok) throw new Error();
+    const { samples, now } = await response.json();
+    if (historyFor === s.id) history24.show(samples, now);
+  } catch {
+    historyFor = null; // try again at the next update
+  }
 }
 
 function render() {

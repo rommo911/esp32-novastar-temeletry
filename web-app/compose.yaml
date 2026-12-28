@@ -7,4 +7,8 @@ services:
       PORT: 8080
     ports:
       - "8080:8080"
+    volumes:
+      - station-data:/app/data   # the last 24 hours of readings
     restart: unless-stopped
+volumes:
+  station-data:

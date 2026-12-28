@@ -20,6 +20,15 @@ listens on this computer.
 
 Give the app its own broker login, limited to `<prefix>/#`.
 
+## Last 24 hours
+
+The Screen tab graphs brightness, light, temperature and humidity over the last
+day. The app records what the stations report (one reading per minute at most)
+in `data/history.jsonl`, or the folder named by `DATA_DIR`; in Docker that is the
+`station-data` volume. Nothing is recorded while the app is not running. A
+station reports every 300 s by default; set "Telemetry every, seconds" lower for
+a finer graph, at the cost of more mobile data.
+
 ## Groups
 
 `TOPIC_PREFIX` may be a pattern. With `stations/#`, give each station a `topic`

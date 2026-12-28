@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Hub } from './lib/hub.js';
 import { createApp } from './lib/http.js';
+import { History } from './lib/history.js';
 
 const envFile = fileURLToPath(new URL('.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -18,7 +19,8 @@ hub.on('link', ({ connected, problem }) => {
   const now = connected ? 'connected to the broker' : `broker: ${problem}`;
   if (now !== lastProblem) console.log((lastProblem = now));
 });
-createApp({ hub, user: APP_USER, password: APP_PASS }).listen(Number(PORT), host, () => {
+const history = new History(process.env.DATA_DIR || fileURLToPath(new URL('data', import.meta.url)));
+createApp({ hub, user: APP_USER, password: APP_PASS, history }).listen(Number(PORT), host, () => {
   console.log(`station manager on http://${host === '0.0.0.0' ? 'localhost' : host}:${PORT}`);
   if (!APP_PASS) console.log('APP_PASS is not set: reachable from this computer only.');
 });

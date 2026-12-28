@@ -106,6 +106,7 @@ export class Hub extends EventEmitter {
       if (packet.retain) return;
       const station = this.#station(id);
       Object.assign(station, { prefix, telemetry: data, telemetryAt: Date.now() });
+      this.emit('telemetry', id, data);
       this.emit('station', station);
     } else if (!packet.retain) {
       const waiting = this.pending.get(data.req);

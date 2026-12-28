@@ -3,24 +3,27 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { command } from './commands.js';
+import { History } from './history.js';
 import { ID, Refused } from './hub.js';
 
 const FILES = {
   '/': ['index.html', 'text/html'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/chart.js': ['chart.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
 };
 const MAX_BODY = 16 * 1024;
 
 const digest = (text) => createHash('sha256').update(text).digest();
 
-export function createApp({ hub, user, password }) {
+export function createApp({ hub, user, password, history = new History() }) {
   const expected = password ? digest(`Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`) : null;
   const listeners = new Set();
   const broadcast = (event, data) => {
     for (const res of listeners) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
   hub.on('station', (station) => broadcast('station', station));
+  hub.on('telemetry', (id, data) => history.add(id, data));
   hub.on('link', (link) => broadcast('link', link));
 
   const send = (res, status, data) => {
@@ -65,6 +68,10 @@ export function createApp({ hub, user, password }) {
       listeners.add(res);
       req.on('close', () => listeners.delete(res));
       return;
+    }
+    const past = /^\/api\/stations\/([^/]+)\/history$/.exec(path);
+    if (req.method === 'GET' && past && ID.test(past[1])) {
+      return send(res, 200, { now: Date.now(), samples: history.get(past[1]) });
     }
     const match = /^\/api\/stations\/([^/]+)\/command$/.exec(path);
     if (req.method === 'POST' && match && ID.test(match[1])) {

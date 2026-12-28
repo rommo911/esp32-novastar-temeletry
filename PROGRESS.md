@@ -11,7 +11,8 @@
   rollback; event log (`log_get`). Updates from GitHub releases.
 - Calls rejected; emergency SMS sets a fixed brightness (`sms_pass`).
 - Dev container, CI and release workflows.
-- Web app in `web-app/` (live state, brightness, settings, calibration, log);
+- Web app in `web-app/` (live state, brightness, settings, calibration, log,
+  24-hour graphs: tested with a simulated station, not pushed yet);
   deployed on the homelab.
 - The screen's Wi-Fi is used when it has internet, mobile data as backup
   (`prefer_wifi`).
