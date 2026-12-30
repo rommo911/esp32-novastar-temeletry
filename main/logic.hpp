@@ -140,6 +140,29 @@ namespace logic
         uint32_t since = 0;
     };
 
+    // follows a yes/no only once it has held for a while
+    class Steady
+    {
+    public:
+        explicit Steady(bool start) : value(start) {}
+
+        bool update(bool now, uint32_t nowMs, uint32_t holdMs)
+        {
+            if (now == value)
+                changing = false;
+            else if (!changing)
+                changing = true, since = nowMs;
+            else if (nowMs - since >= holdMs)
+                value = now, changing = false;
+            return value;
+        }
+
+    private:
+        bool value;
+        bool changing = false;
+        uint32_t since = 0;
+    };
+
     struct SunDay
     {
         uint16_t rise, set; // minutes after 00:00 UTC

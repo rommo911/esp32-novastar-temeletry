@@ -8,6 +8,9 @@ namespace config
 {
     static constexpr const char *FACTORY_WEB_PASSWORD = "admin-setup";
     static constexpr const char *FACTORY_AP_PASSWORD = "station-setup";
+#ifdef CONFIG_STATION_BLE
+    static constexpr const char *FACTORY_BLE_PIN = "123456";
+#endif
 
     static Config current;
     static String id;
@@ -26,6 +29,9 @@ namespace config
         TEXT("web_user", "Web page user", webUser, "admin", 1, 32),
         SECRET("web_pass", "Web page password", webPass, FACTORY_WEB_PASSWORD, 8, 63),
         SECRET("ota_pass", "Local network update password (none: disabled)", otaPass, "", 8, 63),
+#ifdef CONFIG_STATION_BLE
+        SECRET("ble_pin", "Bluetooth pairing code, 6 digits", blePin, FACTORY_BLE_PIN, 6, 6),
+#endif
         TEXT("h2_host", "NovaStar H2 address", h2Host, "192.168.1.50", 1, 64),
         NUMBER("h2_port", "H2 port", h2Port, "8000", 1, 65535),
         TEXT("h2_pid", "H2 OpenAPI project ID", h2Pid, "", 0, 64),
@@ -56,7 +62,9 @@ namespace config
         NUMBER("fb_night", "Brightness by night if the sensor fails", fallbackNight, "20", 0, 100),
         NUMBER("fb_noclk", "Brightness with no sensor and no clock", fallbackNoClock, "50", 0, 100),
         NUMBER("tele_s", "Telemetry at least every, seconds", telemetryS, "3600", 30, 86400),
+#if CONFIG_STATION_PIN_BUZZER >= 0
         FLAG("buzzer", "Buzzer", buzzer, "1"),
+#endif
     };
     const int FIELD_COUNT = sizeof(FIELDS) / sizeof(FIELDS[0]);
 
@@ -91,6 +99,10 @@ namespace config
 
     bool passwordsChanged()
     {
+#ifdef CONFIG_STATION_BLE
+        if (current.blePin == FACTORY_BLE_PIN)
+            return false;
+#endif
         return current.webPass != FACTORY_WEB_PASSWORD && current.apPass != FACTORY_AP_PASSWORD;
     }
 
@@ -114,10 +126,12 @@ namespace config
         }
         const String key = f.key;
         // an empty one would open the hotspot or remove the login
-        if (value.length() == 0 && (key == "web_pass" || key == "ap_pass"))
+        if (value.length() == 0 && (key == "web_pass" || key == "ap_pass" || key == "ble_pin"))
             return "cannot be empty";
         if (!rules::validText(value.c_str(), f.min, f.max))
             return "wrong length or character";
+        if (key == "ble_pin" && !rules::validPin(value.c_str()))
+            return "6 digits";
         if (key == "upd_repo" && !rules::validRepo(value.c_str()))
             return "use owner/name, as on GitHub";
         if (key == "mqtt_uri" && !rules::validBroker(value.c_str()))

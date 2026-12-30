@@ -29,13 +29,14 @@ releases.
 |------|-----------|-----------------|---------------|
 | APDS-9900, SHT3x and DS1307: SDA, SCL | 39, 41 | 8, 9 | 21, 22 |
 | DHT22 data, instead of the SHT3x (menuconfig > Station hardware; 10k pull-up) | 42 | 10 | 27 |
-| Passive buzzer, through a transistor | 21 | 11 | 25 |
-| NeoPixels | on board (38), two more on 14 | on board; three more on 38 | 26, three |
+| Passive buzzer, through a transistor | 21 | none | 25 |
+| NeoPixels | on board (38), two more on 14 | on board only | 26, three |
 | SIM800C: its RXD, its TXD | | 17, 18 | 17, 16 |
 | SIM800C PWRKEY, through an NPN transistor | | 4 | 4 |
 
 The DevKitC-1 has its own pixel on GPIO48 (version 1.0) or 38 (version 1.1);
-both are driven. The Wi-Fi only build leaves the SIM800C pins unused.
+both are driven, so no external pixel is needed. No buzzer on the DevKit builds.
+The Wi-Fi only build leaves the SIM800C pins unused.
 
 **SIM800C:** feed it its own supply of about 4 V that can deliver 2 A bursts,
 with a large capacitor close to it and a common ground. Its logic is 2.8 V, so
@@ -154,6 +155,11 @@ with two-factor authentication.
 
 A 2G download can take ten minutes or more and uses about 1.5 MB of data.
 Brightness control keeps running meanwhile; MQTT pauses.
+
+## Bluetooth setup
+
+Experimental, not in release firmware: [docs/ble.md](docs/ble.md). The Android app
+for it is in [app/](app/).
 
 ## When something fails
 

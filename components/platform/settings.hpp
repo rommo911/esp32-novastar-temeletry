@@ -31,6 +31,7 @@ namespace settings
     static constexpr int DEFAULT_DEBOUNCE_S = 30;
 
     static constexpr uint32_t SENSOR_PERIOD_MS = 2000;
+    static constexpr uint32_t LIGHT_REPORT_MS = 10 * 1000; // least time between reports of moving light
     static constexpr uint32_t RESEND_MS = 5 * 60 * 1000; // restores the value after an H2 reboot
 
     // Temperature and humidity

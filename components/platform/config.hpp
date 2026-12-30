@@ -9,7 +9,7 @@ namespace config
     {
         String name, wifiSsid, wifiPass, apPass, webUser, webPass, otaPass;
         String h2Host, h2Pid, apn, simPin, mqttUri, mqttUser, mqttPass, topicPrefix, updateRepo;
-        String smsPass;
+        String smsPass, blePin;
         int h2Port, h2Device, h2Screen, autoUpdate;
         int useSim = 0, preferWifi = 0; // stay 0 on boards without a modem
         int luxPercent, smoothingS, fadeAuto, fadeS, fallbackDay, fallbackNight, fallbackNoClock, telemetryS, buzzer;

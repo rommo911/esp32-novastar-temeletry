@@ -14,6 +14,7 @@ namespace remote
 
     static Actions app;
     static uint32_t restartAt = 0;
+    static Reply reply = nullptr; // of the command being handled
 
     // a level set by SMS is remembered through restarts, until "auto"
     static void keepTextLevel(int percent)
@@ -99,7 +100,10 @@ namespace remote
     {
         String json;
         serializeJson(doc, json);
-        uplink::publish(leaf, json);
+        if (reply)
+            reply(leaf, json);
+        else
+            uplink::publish(leaf, json);
     }
 
     static void respond(const char *command, JsonVariantConst request, const char *error, const char *field = nullptr)
@@ -161,7 +165,8 @@ namespace remote
         if (!updater::idle() || config::trialPending() || restartAt != 0)
             return respond("cfg_set", request, "busy with an update or an earlier change, try again later");
 
-        const bool encrypted = config::get().mqttUri.startsWith("mqtts://");
+        // a paired phone's link is always encrypted
+        const bool encrypted = reply || config::get().mqttUri.startsWith("mqtts://");
         config::Config next = config::get();
         for (const JsonPairConst pair : values)
         {
@@ -189,8 +194,13 @@ namespace remote
         String keys;
         for (const JsonPairConst pair : values)
             keys += String(" ") + pair.key().c_str();
-        diag::event("settings changed, on trial:%s", keys.c_str());
-        config::saveOnTrial(next);
+        // someone next to the station can fix a bad value: nothing to try out,
+        // and a new station may not reach its broker yet
+        diag::event(reply ? "settings changed:%s" : "settings changed, on trial:%s", keys.c_str());
+        if (reply)
+            config::save(next);
+        else
+            config::saveOnTrial(next);
         respond("cfg_set", request, nullptr);
         restartAt = millis() + 3000; // let the reply leave first
     }
@@ -227,8 +237,9 @@ namespace remote
                 }
     }
 
-    void handle(const String &message)
+    void handle(const String &message, Reply local)
     {
+        reply = local;
         if (message.length() == 0)
             return; // what clearing a retained message looks like
         JsonDocument doc;
@@ -264,7 +275,12 @@ namespace remote
             publish("log", reply);
         }
         else if (command == "status")
-            app.sendTelemetry();
+        {
+            if (reply)
+                reply("telemetry", app.telemetry());
+            else
+                app.sendTelemetry();
+        }
         else if (command == "auto")
         {
             setManual(-1, false);

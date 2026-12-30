@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include "apds9900.hpp"
+#include "ble.hpp"
 #include "board.hpp"
 #include "calibration.hpp"
 #include "clock.hpp"
@@ -24,7 +25,8 @@
 #include <Wire.h>
 #include "net.hpp"
 
-static float smoothedLux = -1;
+static float smoothedLux = -1; // drives the brightness
+static float measuredLux = 0;  // the latest reading, which is what gets reported
 static bool sensorOk = false;
 static bool h2Ok = false;
 static int sent = -1;    // last brightness the H2 accepted
@@ -84,6 +86,7 @@ static void measure()
     }
     const float weight = logic::smoothingWeight(settings::SENSOR_PERIOD_MS / 1000.0f, config::get().smoothingS);
     smoothedLux = smoothedLux < 0 ? lux : smoothedLux + weight * (lux - smoothedLux);
+    measuredLux = lux;
     lastReading = millis();
 }
 
@@ -166,7 +169,7 @@ static String telemetry()
     doc["config_trial"] = config::trialPending();
     doc["config_rolled_back"] = rolledBack;
     if (sensorOk)
-        doc["lux"] = serialized(String(smoothedLux, 1));
+        doc["lux"] = serialized(String(measuredLux, 1));
     doc["sensor_ok"] = sensorOk;
     doc["saturated"] = saturated;
     doc["profile"] = calibration::activeNumber();
@@ -184,6 +187,8 @@ static String telemetry()
     }
     doc["dht_ok"] = climateFailures < 3;
     doc["rtc_ok"] = clockdev::rtcOk();
+    if (ble::state())
+        doc["bluetooth"] = ble::state();
     doc["clock"] = clockdev::source();
     doc["h2_ok"] = h2Ok;
     doc["sms_ready"] = config::get().smsPass.length() > 0 && uplink::textsWork();
@@ -300,7 +305,7 @@ extern "C" void app_main(void)
     diag::begin();
     config::load();
     rolledBack = config::rolledBack();
-    remote::begin({requestTelemetry, setManual, calibrationChanged});
+    remote::begin({requestTelemetry, setManual, calibrationChanged, telemetry});
     updater::begin(netProven);
     diag::event("station %s (%s) %s", config::deviceId().c_str(), board::ID, esp_app_get_description()->version);
 
@@ -311,6 +316,7 @@ extern "C" void app_main(void)
     printI2cDevices();
     uplink::begin();
     net::begin();
+    ble::begin();
     startWatchdog();
 
     uint32_t lastSensor = 0, lastClimate = 0, lastTelemetry = 0;
@@ -356,13 +362,14 @@ extern "C" void app_main(void)
             control();
             sendTelemetry = true;
         }
-        // light and temperature are reported when they move, once a minute at most
+        // light and temperature are reported when they move: light within seconds,
+        // temperature once a minute at most
         static float toldLux = -1, toldTemperature = 0;
         static bool toldSensor = false, toldClimate = false;
         const bool climate = climateFailures < 3;
-        if (millis() - lastTelemetry >= 60000 &&
-            (sensorOk != toldSensor || climate != toldClimate || (sensorOk && logic::lightChanged(smoothedLux, toldLux)) ||
-             (climate && logic::temperatureChanged(temperature, toldTemperature))))
+        if ((millis() - lastTelemetry >= settings::LIGHT_REPORT_MS && sensorOk && logic::lightChanged(measuredLux, toldLux)) ||
+            (millis() - lastTelemetry >= 60000 && (sensorOk != toldSensor || climate != toldClimate ||
+                                                   (climate && logic::temperatureChanged(temperature, toldTemperature)))))
             sendTelemetry = true;
         // the server hears of a change at once, not at the next period
         static int toldLevel = -1;
@@ -381,7 +388,7 @@ extern "C" void app_main(void)
                 sendTelemetry = false;
                 toldSensor = sensorOk;
                 toldClimate = climate;
-                toldLux = smoothedLux;
+                toldLux = measuredLux;
                 toldTemperature = temperature;
             }
         }
@@ -391,6 +398,9 @@ extern "C" void app_main(void)
         String sender;
         if (uplink::nextText(sender, command))
             remote::handleText(sender, command);
+        ble::tick(uplink::mqttConfigured() ? uplink::mqttReady() : uplink::connected());
+        if (ble::nextCommand(command))
+            remote::handle(command, ble::send);
         delay(20);
     }
 }

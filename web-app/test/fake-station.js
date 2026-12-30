@@ -17,12 +17,15 @@ export function fakeStation({ url, username, password, prefix, id = 'aabbccddeef
     { key: 'prefer_wifi', label: 'Use Wi-Fi internet when it works', type: 'flag', min: 0, max: 1, value: true },
     { key: 'mqtt_uri', label: 'MQTT broker', type: 'text', min: 0, max: 128, value: 'mqtts://broker.example.com:8883' },
     { key: 'upd_repo', label: 'Firmware updates from GitHub', type: 'text', min: 0, max: 100, value: 'owner/name', read_only: true },
-    { key: 'tele_s', label: 'Telemetry every, seconds', type: 'number', min: 30, max: 86400, value: 300 },
+    { key: 'tele_s', label: 'Telemetry at least every, seconds', type: 'number', min: 30, max: 86400, value: 3600 },
+    { key: 'smooth_s', label: 'Light smoothing, seconds (0: none)', type: 'number', min: 0, max: 600, value: 9 },
+    { key: 'fade_auto', label: 'Fade to a new brightness at 1 % per second', type: 'flag', min: 0, max: 1, value: true },
+    { key: 'fade_s', label: 'Otherwise fade over this many seconds (0: at once)', type: 'number', min: 0, max: 600, value: 0 },
   ];
   const publish = (leaf, data, retain = false) => client.publish(`${prefix}/${id}/${leaf}`, JSON.stringify(data), { qos: 1, retain });
   const telemetry = () => publish('telemetry', {
     id, brightness: state.brightness, h2_brightness: state.brightness, h2_confirmed: true, h2_ok: true, basis: state.basis,
-    lux: 850.5, sensor_ok: true, saturated: false, dht_ok: true, temperature_c: 24.5, humidity_pct: 40, wifi_rssi: -58,
+    lux: 850.5, sensor_ok: true, saturated: false, dht_ok: true, rtc_ok: true, temperature_c: 24.5, humidity_pct: 40, wifi_rssi: -58,
     clock: 'ntp', internet: 'wifi', wifi_ip: '192.168.1.77', profile: state.profile, sms_ready: false, uptime_s: 5400, update: 'up to date',
     config_trial: false, config_rolled_back: false,
   });

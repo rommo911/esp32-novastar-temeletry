@@ -36,7 +36,7 @@ namespace board
     static constexpr bool RELEASED = false; // no published firmware for custom wiring
 #else
     // releases are built for the SHT3x and DS1307: they must not replace another choice
-#ifdef CONFIG_STATION_RTC_DS3231
+#if defined(CONFIG_STATION_RTC_DS3231) || defined(CONFIG_STATION_BLE)
     static constexpr bool RELEASED = false;
 #else
     static constexpr bool RELEASED = !CLIMATE_DHT;

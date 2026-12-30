@@ -119,7 +119,7 @@ function renderStation() {
   const row = (label, value, bad) => rows.push(el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value, className: bad ? 'bad' : '' })));
   if (s.telemetry) {
     row('H2 player', t.h2_ok ? (t.h2_brightness >= 0 ? `reports ${t.h2_brightness}%` : 'reachable') : 'not reachable', !t.h2_ok);
-    row('Light', t.sensor_ok ? `${t.lux} lux${t.saturated ? ', off the scale' : ''}` : 'sensor not available', !t.sensor_ok);
+    row('Light', t.sensor_ok ? `${t.lux} lux${t.saturated ? ', more than the sensor can measure' : ''}` : 'sensor not available', !t.sensor_ok);
     row('Temperature', t.dht_ok ? `${t.temperature_c} °C` : 'sensor not available', !t.dht_ok);
     row('Humidity', t.dht_ok ? `${t.humidity_pct}%` : 'sensor not available', !t.dht_ok);
     row('Wi-Fi', t.wifi_rssi ? `${t.wifi_rssi} dBm` : 'not connected', !t.wifi_rssi);
@@ -130,8 +130,11 @@ function renderStation() {
       rows.push(el('div', {}, el('dt', { textContent: 'Station web page' }), el('dd', {}, page)));
     }
     row('Clock', t.clock === 'ntp' ? 'from the internet' : t.clock === 'rtc' ? 'from the backup clock' : t.clock, t.clock === 'none');
+    row('Backup clock', t.rtc_ok ? 'working' : 'none, or not keeping time', !t.rtc_ok);
     row('Calibration', `profile ${t.profile}`);
-    row('Emergency SMS', t.sms_ready ? 'on' : 'off');
+    // only builds with Bluetooth report it
+    if (t.bluetooth) row('Bluetooth setup', t.bluetooth);
+    row('Emergency SMS', t.sms_ready ? 'on' : t.internet === 'wifi' ? 'not active on Wi-Fi' : 'off');
     row('Running for', uptime(t.uptime_s ?? 0));
     row('Last update check', t.update ?? '');
   }
@@ -193,9 +196,10 @@ function openTab(name) {
 
 const GROUPS = [
   ['Screen and H2 player', /^(name|h2_)/],
-  ['Wi-Fi and station access', /^(wifi_|ap_|web_|ota_)/],
+  ['Wi-Fi and station access', /^(wifi_|ap_|web_|ota_|ble_)/],
   ['Mobile data and SMS', /^(use_sim|prefer_wifi|apn|sim_pin|sms_pass)/],
   ['Server', /^(mqtt_|topic)/],
+  ['Light and brightness', /^(lux_|smooth_|fade_|fb_)/],
   ['Behaviour', /./],
 ];
 

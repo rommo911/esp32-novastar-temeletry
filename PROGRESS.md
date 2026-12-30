@@ -43,6 +43,12 @@ data dead as well, it still returned to Wi-Fi when that recovered.
 On the bench board (v1.3.0 code): SHT3x, APDS-9900, DS1307 (read and set over
 eight restarts), fade against `tools/fake_h2.py`, modem off while on Wi-Fi.
 
+Bluetooth setup (build option, `docs/ble.md`), with a Windows PC: pairing,
+refusal without or with a wrong code, lockout, reading and changing settings.
+Advertising only while offline (offline pretended in a test build; a real
+outage and a Wi-Fi-only board are not tested). The Android app (`app/`) builds and its protocol tests pass; it has not
+run on a phone.
+
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.

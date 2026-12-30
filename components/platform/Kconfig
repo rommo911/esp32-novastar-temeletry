@@ -63,6 +63,13 @@ menu "Station hardware"
             bool "DS3231 (no automatic updates)"
     endchoice
 
+    config STATION_BLE
+        bool "Setup over Bluetooth LE (experimental; no automatic updates)"
+        depends on BT_NIMBLE_ENABLED
+        default n
+        help
+            See docs/ble.md. ble.defaults turns on what it needs.
+
     config STATION_BOARD_ID
         string
         default "waveshare-s3-sim7670g" if STATION_BOARD_WAVESHARE
@@ -112,7 +119,8 @@ menu "Station hardware"
         default 27 if IDF_TARGET_ESP32
         default 10
     config STATION_PIN_BUZZER
-        int "Buzzer" if STATION_BOARD_CUSTOM
+        int "Buzzer (-1: none)" if STATION_BOARD_CUSTOM
+        default -1 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default 21 if STATION_BOARD_WAVESHARE
         default 25 if IDF_TARGET_ESP32
         default 11
@@ -138,6 +146,6 @@ menu "Station hardware"
     config STATION_STRIP_COUNT
         int "NeoPixels on the second strip (green first)" if STATION_BOARD_CUSTOM
         range 1 16
-        default 3 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
+        default 1 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default 2
 endmenu

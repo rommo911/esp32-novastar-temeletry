@@ -43,6 +43,14 @@ int main()
     assert(slope.update(80, 75, 70000, logic::Fade::AUTO) == 80);
     assert(slope.update(80, 75, 72000, logic::Fade::AUTO) == 78);
 
+    logic::Steady online(true);
+    assert(online.update(false, 0, 60000));
+    assert(online.update(true, 30000, 60000));
+    assert(online.update(false, 40000, 60000)); // a blip starts the minute again
+    assert(!online.update(false, 100000, 60000));
+    assert(!online.update(true, 110000, 60000));
+    assert(online.update(true, 170000, 60000));
+
     // datasheet sample: CH0=5000, CH1=525, ALSIT 400 ms, gain 1
     assert(std::fabs(logic::apdsLux(5000, 525, 400.0f, 1) - 238.8f) < 2.0f);
     assert(logic::apdsLux(100, 5000, 100.0f, 1) == 0.0f); // never negative

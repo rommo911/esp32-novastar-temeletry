@@ -50,8 +50,10 @@ row. `prefer_wifi` off means mobile data only; `use_sim` off, Wi-Fi only.
 
 `telemetry` is sent when the brightness (at the end of a fade) or the H2
 connection changes; when the
-light moves by a fifth (and at least 5 lux) or the temperature by 1 °C, at most
-once a minute; and otherwise every `tele_s` seconds (default 3600).
+light moves by a fifth (and at least 5 lux), at most every 10 s; when the
+temperature moves by 1 °C, at most once a minute; and otherwise every `tele_s` seconds (default 3600).
+
+`lux` is the latest reading; smoothing only affects the brightness.
 
 ## Timing of brightness changes
 
@@ -108,7 +110,8 @@ the stations to it with `cfg_set`, then delete the old one.
 H2 has accepted one), `basis` (`sensor`, `manual`, `sms`, `sun-table`, `no-clock`),
 `sms_ready`, `lux` (when the sensor works), `sensor_ok`, `saturated`, `profile`,
 `temperature_c`, `humidity_pct`, `dht_ok` (the temperature and humidity sensor answers: SHT3x, or a DHT in builds
-made for one), `rtc_ok`, `clock` (`ntp`, `rtc`,
+made for one), `rtc_ok`, `bluetooth` (builds with it only: `hidden while online`, `offered`,
+`phone connected`), `clock` (`ntp`, `rtc`,
 `manual`, `none`), `h2_ok`, `h2_brightness` and `h2_screen_brightness` (read back
 from the H2), `h2_confirmed`, `wifi_rssi` (0: not connected),
 `wifi_ip` (where the station's own web page answers), `internet` (`wifi`,

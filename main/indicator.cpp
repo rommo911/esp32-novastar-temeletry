@@ -69,8 +69,11 @@ namespace indicator
         rmtInit(board::LED, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
         if (board::STRIP >= 0)
             rmtInit(board::STRIP, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
-        ledcAttach(board::BUZZER, settings::BUZZER_HZ, 10);
-        ledcWrite(board::BUZZER, 0);
+        if (board::BUZZER != GPIO_NUM_NC)
+        {
+            ledcAttach(board::BUZZER, settings::BUZZER_HZ, 10);
+            ledcWrite(board::BUZZER, 0);
+        }
         draw();
     }
 
@@ -78,7 +81,7 @@ namespace indicator
 
     void beep(int count)
     {
-        if (config::get().buzzer && beepsLeft == 0)
+        if (board::BUZZER != GPIO_NUM_NC && config::get().buzzer && beepsLeft == 0)
         {
             beepsLeft = count;
             nextEdge = millis();
