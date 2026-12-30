@@ -1,6 +1,7 @@
 // Pure logic, no ESP-IDF: tested on the host (test/host/test_logic.cpp).
 #pragma once
 #include <cmath>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdlib>
 #include <stdint.h>
@@ -95,6 +96,50 @@ namespace logic
         uint32_t since = 0;
     };
 
+    // how much of a new light reading to take; 0 s takes it whole
+    inline float smoothingWeight(float periodS, float smoothingS)
+    {
+        return smoothingS <= 0 ? 1.0f : 1.0f - std::exp(-periodS / smoothingS);
+    }
+
+    // moves from the level on screen to a new one in a straight line
+    class Fade
+    {
+    public:
+        static constexpr uint32_t AUTO = 0xFFFFFFFF; // one percent per second
+
+        void reset() { aim = -1; }
+
+        // the level to show now; shown < 0 means unknown, nowMs may wrap
+        int update(int shown, int target, uint32_t nowMs, uint32_t durationMs)
+        {
+            if (shown < 0 || durationMs == 0)
+            {
+                reset();
+                return target;
+            }
+            if (target != aim)
+            {
+                aim = target;
+                from = shown;
+                since = nowMs;
+            }
+            if (durationMs == AUTO)
+                durationMs = (uint32_t)std::abs(target - from) * 1000;
+            if (from == target || nowMs - since >= durationMs)
+            {
+                from = target; // arrived: stays so when the millisecond counter wraps
+                return target;
+            }
+            return from + (int)std::lround((target - from) * ((float)(nowMs - since) / durationMs));
+        }
+
+    private:
+        int aim = -1;
+        int from = 0;
+        uint32_t since = 0;
+    };
+
     struct SunDay
     {
         uint16_t rise, set; // minutes after 00:00 UTC
@@ -131,5 +176,37 @@ namespace logic
                 temperature = -temperature;
         }
         return humidity <= 100.0f && temperature > -45.0f && temperature < 85.0f;
+    }
+
+    // a fifth up or down, and at least 5 lux so that darkness stays quiet
+    inline bool lightChanged(float now, float told)
+    {
+        const float step = told * 0.2f > 5.0f ? told * 0.2f : 5.0f;
+        return now - told >= step || told - now >= step;
+    }
+
+    inline bool temperatureChanged(float now, float told) { return now - told >= 1.0f || told - now >= 1.0f; }
+
+    // SHT3x checksum of one 16-bit word
+    inline uint8_t shtCrc(const uint8_t *word)
+    {
+        uint8_t crc = 0xFF;
+        for (int i = 0; i < 2; i++)
+        {
+            crc ^= word[i];
+            for (int bit = 0; bit < 8; bit++)
+                crc = crc & 0x80 ? (crc << 1) ^ 0x31 : crc << 1;
+        }
+        return crc;
+    }
+
+    // SHT3x answer: temperature, its checksum, humidity, its checksum
+    inline bool shtDecode(const uint8_t (&b)[6], float &temperature, float &humidity)
+    {
+        if (shtCrc(b) != b[2] || shtCrc(b + 3) != b[5])
+            return false;
+        temperature = -45.0f + 175.0f * ((b[0] << 8) | b[1]) / 65535.0f;
+        humidity = 100.0f * ((b[3] << 8) | b[4]) / 65535.0f;
+        return true;
     }
 }

@@ -41,6 +41,28 @@ menu "Station hardware"
             depends on !STATION_BOARD_WAVESHARE
     endchoice
 
+    choice STATION_CLIMATE
+        prompt "Temperature and humidity sensor"
+        default STATION_CLIMATE_SHT3X
+
+        config STATION_CLIMATE_SHT3X
+            bool "SHT3x on the I2C bus"
+        config STATION_CLIMATE_DHT22
+            bool "DHT22 on its own pin (no automatic updates)"
+        config STATION_CLIMATE_DHT11
+            bool "DHT11 on its own pin (no automatic updates)"
+    endchoice
+
+    choice STATION_RTC
+        prompt "Clock chip on the I2C bus"
+        default STATION_RTC_DS1307
+
+        config STATION_RTC_DS1307
+            bool "DS1307 (module powered from 5 V)"
+        config STATION_RTC_DS3231
+            bool "DS3231 (no automatic updates)"
+    endchoice
+
     config STATION_BOARD_ID
         string
         default "waveshare-s3-sim7670g" if STATION_BOARD_WAVESHARE
@@ -75,7 +97,7 @@ menu "Station hardware"
         default -1
 
     config STATION_PIN_SDA
-        int "I2C SDA (light sensor, clock)" if STATION_BOARD_CUSTOM
+        int "I2C SDA (light and climate sensors, clock)" if STATION_BOARD_CUSTOM
         default 39 if STATION_BOARD_WAVESHARE
         default 21 if IDF_TARGET_ESP32
         default 8

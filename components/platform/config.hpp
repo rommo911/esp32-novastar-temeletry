@@ -12,7 +12,7 @@ namespace config
         String smsPass;
         int h2Port, h2Device, h2Screen, autoUpdate;
         int useSim = 0, preferWifi = 0; // stay 0 on boards without a modem
-        int luxPercent, fallbackDay, fallbackNight, fallbackNoClock, telemetryS, dht22, buzzer;
+        int luxPercent, smoothingS, fadeAuto, fadeS, fallbackDay, fallbackNight, fallbackNoClock, telemetryS, buzzer;
     };
 
     enum class Type

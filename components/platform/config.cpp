@@ -49,11 +49,13 @@ namespace config
         SECRET("sms_pass", "Emergency SMS password; when set, texts are read and deleted", smsPass, "", 6, 20),
 #endif
         NUMBER("lux_pct", "Light reading correction for a filter, percent", luxPercent, "100", 1, 100000),
+        NUMBER("smooth_s", "Light smoothing, seconds (0: none)", smoothingS, "9", 0, 600),
+        FLAG("fade_auto", "Fade to a new brightness at 1 % per second", fadeAuto, "1"),
+        NUMBER("fade_s", "Otherwise fade over this many seconds (0: at once)", fadeS, "0", 0, 600),
         NUMBER("fb_day", "Brightness by day if the sensor fails", fallbackDay, "80", 0, 100),
         NUMBER("fb_night", "Brightness by night if the sensor fails", fallbackNight, "20", 0, 100),
         NUMBER("fb_noclk", "Brightness with no sensor and no clock", fallbackNoClock, "50", 0, 100),
-        NUMBER("tele_s", "Telemetry every, seconds", telemetryS, "300", 30, 86400),
-        FLAG("dht22", "Humidity sensor is a DHT22 (off: DHT11)", dht22, "1"),
+        NUMBER("tele_s", "Telemetry at least every, seconds", telemetryS, "3600", 30, 86400),
         FLAG("buzzer", "Buzzer", buzzer, "1"),
     };
     const int FIELD_COUNT = sizeof(FIELDS) / sizeof(FIELDS[0]);

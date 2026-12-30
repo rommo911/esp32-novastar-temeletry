@@ -5,7 +5,7 @@
 #include <sys/time.h>
 #include "esp_random.h"
 #include "config.hpp"
-#include "ds3231.hpp"
+#include "rtc_chip.hpp"
 #include "net.hpp"
 
 namespace portal
@@ -155,7 +155,7 @@ namespace portal
         }
         const timeval tv = {epoch, 0};
         settimeofday(&tv, nullptr);
-        ds3231::write(epoch);
+        rtc_chip::write(epoch);
         reply(200, "<p>Clock set. <a href=/>Back</a></p>");
     }
 

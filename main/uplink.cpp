@@ -180,7 +180,7 @@ namespace uplink
         enum class Modem
         {
             Off,
-            Standby, // registered, for calls and texts
+            Standby, // registered but no data: calls and texts still arrive
             Data
         };
         const config::Config &c = config::get();
@@ -221,10 +221,8 @@ namespace uplink
                     esp_netif_set_default_netif(wifiNetif());
             }
 
-            // with Wi-Fi doing the work the modem is off, unless emergency texts are wanted
-            const Modem wanted = path == PathChoice::Path::Mobile ? Modem::Data
-                                 : c.smsPass.length() > 0         ? Modem::Standby
-                                                                  : Modem::Off;
+            // with Wi-Fi doing the work the modem has no supply at all: no calls or texts then
+            const Modem wanted = path == PathChoice::Path::Mobile ? Modem::Data : Modem::Off;
             const bool lost = running == Modem::Data && !simUp;
             if (wanted != lastWanted)
             {
@@ -245,9 +243,9 @@ namespace uplink
                 }
                 else
                 {
-                    done = modem::connect(wanted == Modem::Data);
-                    running = done ? wanted : modem::registered() ? Modem::Standby : Modem::Off;
-                    if (done && wanted == Modem::Data)
+                    done = modem::connect();
+                    running = done ? Modem::Data : modem::registered() ? Modem::Standby : Modem::Off;
+                    if (done)
                     {
                         const bool started = client != nullptr;
                         simUp = true;
@@ -256,12 +254,8 @@ namespace uplink
                     }
                 }
                 lastAttempt = millis();
-                // registered but no data: stay on for a while, texts still arrive.
-                // As a mere standby, a missing SIM is not worth retrying often.
-                retryAfter = done ? 0
-                             : wanted == Modem::Standby ? 30 * 60 * 1000
-                             : modem::registered()      ? 5 * 60 * 1000
-                                                        : 60 * 1000;
+                // registered but no data: stay on for a while, texts still arrive
+                retryAfter = done ? 0 : modem::registered() ? 5 * 60 * 1000 : 60 * 1000;
             }
             modem::poll();
             vTaskDelay(pdMS_TO_TICKS(2000));

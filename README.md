@@ -21,10 +21,14 @@ your pins.
 
 ## Wiring
 
+Released firmware reads an SHT3x. For a DHT22 or DHT11 build it yourself and
+pick the sensor in menuconfig > Station hardware; such a build does not install
+releases.
+
 | Part | Waveshare | ESP32-S3 DevKit | Classic ESP32 |
 |------|-----------|-----------------|---------------|
-| APDS-9900 and DS3231: SDA, SCL | 39, 41 | 8, 9 | 21, 22 |
-| DHT22 data (10k pull-up to 3V3) | 42 | 10 | 27 |
+| APDS-9900, SHT3x and DS1307: SDA, SCL | 39, 41 | 8, 9 | 21, 22 |
+| DHT22 data, instead of the SHT3x (menuconfig > Station hardware; 10k pull-up) | 42 | 10 | 27 |
 | Passive buzzer, through a transistor | 21 | 11 | 25 |
 | NeoPixels | on board (38), two more on 14 | on board; three more on 38 | 26, three |
 | SIM800C: its RXD, its TXD | | 17, 18 | 17, 16 |
@@ -37,8 +41,12 @@ both are driven. The Wi-Fi only build leaves the SIM800C pins unused.
 with a large capacitor close to it and a common ground. Its logic is 2.8 V, so
 use a module with level shifting. It works only where 2G is still on air.
 
-Many cheap DS3231 modules (ZS-042) charge their coin cell. With a
-non-rechargeable CR2032, remove the charging resistor or diode first.
+**Clock:** released firmware expects a DS1307; DS3231 is a build choice
+(menuconfig > Station hardware). A DS1307 needs **5 V** and does not work on 3.3 V,
+but the usual "Tiny RTC" module pulls SDA and SCL up to its supply, which would
+put 5 V on the ESP32. Remove those two resistors (R2, R3) before powering it
+from 5 V; the sensors' 3.3 V pull-ups are enough. The same module charges its
+coin cell: use a rechargeable LIR2032.
 
 **Light range:** the APDS-9900 saturates at a few thousand lux, far below direct
 sun, so as it stands it cannot tell bright cloud from sun. Put a filter over
@@ -152,13 +160,14 @@ Brightness control keeps running meanwhile; MQTT pauses.
 | Failure | Behaviour |
 |---------|-----------|
 | Light sensor | Fixed day or night value, by the Aleppo 2027 sunrise table |
-| No NTP | Time comes from the DS3231; NTP updates the DS3231 when it returns |
-| No RTC and no internet time | 50 % |
+| No NTP | Time comes from the DS1307; NTP updates the DS1307 when it returns |
+| No RTC and no internet time, light sensor working | No change: the saved lux table sets the brightness |
+| No RTC and no internet time, no light sensor | 50 % |
 | H2 unreachable | Retried every 15 s |
 | Wi-Fi | Retried every 30 s, every 10 min while a phone is on the setup hotspot |
 | Mobile link | Modem restarted |
 | SIM PIN refused | Not sent again until the setting changes |
-| DHT | Temperature and humidity left out of telemetry |
+| SHT3x or DHT | Temperature and humidity left out of telemetry |
 | Firmware hangs | Watchdog restart after 60 s |
 
 LED: green fine, yellow running on a fallback, red no H2, blinking blue no

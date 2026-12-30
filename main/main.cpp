@@ -9,6 +9,7 @@
 #include "config.hpp"
 #include "diag.hpp"
 #include "dht.hpp"
+#include "sht3x.hpp"
 #include "esp_app_desc.h"
 #include "esp_task_wdt.h"
 #include "indicator.hpp"
@@ -33,8 +34,10 @@ static uint32_t lastSend = 0, lastReading = 0, lastFailure = 0;
 static int reportedByH2 = -1, reportedScreen = -1; // read back from the H2, -1 when unknown
 static uint32_t lastReadBack = 0;
 static float temperature = 0, humidity = 0;
-static int dhtFailures = 3; // unknown until the first good read
+static int climateFailures = 3; // unknown until the first good read
 static logic::Bands bands;
+static logic::Fade fade;
+static bool fading = false; // on the way to a new level
 static bool saturated = false;
 static bool sendTelemetry = true;
 static bool applyNow = false; // a command changed the level: do not wait for the next sensor tick
@@ -79,7 +82,8 @@ static void measure()
         const logic::Profile &p = calibration::active();
         lux = fmaxf(lux, 2 * p.rows[p.count - 1].from);
     }
-    smoothedLux = smoothedLux < 0 ? lux : smoothedLux + settings::SMOOTHING * (lux - smoothedLux);
+    const float weight = logic::smoothingWeight(settings::SENSOR_PERIOD_MS / 1000.0f, config::get().smoothingS);
+    smoothedLux = smoothedLux < 0 ? lux : smoothedLux + weight * (lux - smoothedLux);
     lastReading = millis();
 }
 
@@ -121,7 +125,12 @@ static void control()
         bands.reset();
         target = fallbackBrightness();
     }
-    const int next = manual >= 0 ? manual : target;
+    // a level set by hand applies at once
+    if (manual >= 0)
+        fade.reset();
+    const uint32_t fadeMs = config::get().fadeAuto ? logic::Fade::AUTO : config::get().fadeS * 1000;
+    const int next = manual >= 0 ? manual : fade.update(sent, target, millis(), fadeMs);
+    fading = manual < 0 && next != target;
     if (manual >= 0)
         basis = manualBySms ? "sms" : "manual";
     if (next == sent && millis() - lastSend < settings::RESEND_MS)
@@ -137,7 +146,7 @@ static void control()
     lastFailure = h2Ok ? 0 : millis();
     if (h2Ok)
     {
-        if (next != sent)
+        if (next != sent && !fading) // a fade is logged once, where it ends
             diag::event("brightness %d (%s, lux %.0f, profile %d)", next, basis, sensorOk ? smoothedLux : -1.0f,
                         calibration::activeNumber());
         sent = next;
@@ -168,12 +177,12 @@ static String telemetry()
         doc["h2_screen_brightness"] = reportedScreen;
     doc["h2_confirmed"] = sent >= 0 && reportedByH2 == sent;
     doc["basis"] = basis;
-    if (dhtFailures < 3)
+    if (climateFailures < 3)
     {
         doc["temperature_c"] = serialized(String(temperature, 1));
         doc["humidity_pct"] = serialized(String(humidity, 1));
     }
-    doc["dht_ok"] = dhtFailures < 3;
+    doc["dht_ok"] = climateFailures < 3;
     doc["rtc_ok"] = clockdev::rtcOk();
     doc["clock"] = clockdev::source();
     doc["h2_ok"] = h2Ok;
@@ -207,14 +216,14 @@ static void calibrationChanged() { bands.reset(); }
 static void readClimate()
 {
     float t, h;
-    if (dht::read(t, h))
+    if (board::CLIMATE_DHT ? dht::read(t, h) : sht3x::read(t, h))
     {
         temperature = t;
         humidity = h;
-        dhtFailures = 0;
+        climateFailures = 0;
     }
-    else if (dhtFailures < 3)
-        dhtFailures++;
+    else if (climateFailures < 3)
+        climateFailures++;
 }
 
 // what was seen on the H2 is worthless once Wi-Fi is gone
@@ -230,8 +239,8 @@ static void logChanges()
     static const char *clock = "";
     if (millis() > 60000 && sensor != sensorOk)
         diag::event("light sensor %s", (sensor = sensorOk) ? "working" : "not available");
-    if (millis() > 60000 && climate != (dhtFailures < 3))
-        diag::event("temperature sensor %s", (climate = dhtFailures < 3) ? "working" : "not available");
+    if (millis() > 60000 && climate != (climateFailures < 3))
+        diag::event("temperature sensor %s", (climate = climateFailures < 3) ? "working" : "not available");
     if (strcmp(clock, clockdev::source()) != 0)
         diag::event("clock from %s", clock = clockdev::source());
 }
@@ -240,7 +249,7 @@ static void logChanges()
 static void report()
 {
     const bool wifi = WiFi.status() == WL_CONNECTED;
-    const bool degraded = !sensorOk || dhtFailures >= 3 || !clockdev::rtcOk() || !uplink::connected();
+    const bool degraded = !sensorOk || climateFailures >= 3 || !clockdev::rtcOk() || !uplink::connected();
     indicator::show(!wifi       ? indicator::Status::NoWifi
                     : !h2Ok     ? indicator::Status::NoScreen
                     : degraded  ? indicator::Status::Degraded
@@ -323,7 +332,7 @@ extern "C" void app_main(void)
             diag::event("update: %s", updater::result());
             reported = updater::result();
         }
-        if (millis() - lastClimate >= settings::DHT_PERIOD_MS)
+        if (millis() - lastClimate >= settings::CLIMATE_PERIOD_MS)
         {
             lastClimate = millis();
             readClimate();
@@ -347,10 +356,18 @@ extern "C" void app_main(void)
             control();
             sendTelemetry = true;
         }
+        // light and temperature are reported when they move, once a minute at most
+        static float toldLux = -1, toldTemperature = 0;
+        static bool toldSensor = false, toldClimate = false;
+        const bool climate = climateFailures < 3;
+        if (millis() - lastTelemetry >= 60000 &&
+            (sensorOk != toldSensor || climate != toldClimate || (sensorOk && logic::lightChanged(smoothedLux, toldLux)) ||
+             (climate && logic::temperatureChanged(temperature, toldTemperature))))
+            sendTelemetry = true;
         // the server hears of a change at once, not at the next period
         static int toldLevel = -1;
         static bool toldH2 = false;
-        if (sent != toldLevel || h2Ok != toldH2)
+        if ((sent != toldLevel && !fading) || h2Ok != toldH2)
         {
             toldLevel = sent;
             toldH2 = h2Ok;
@@ -362,6 +379,10 @@ extern "C" void app_main(void)
             {
                 lastTelemetry = millis();
                 sendTelemetry = false;
+                toldSensor = sensorOk;
+                toldClimate = climate;
+                toldLux = smoothedLux;
+                toldTemperature = temperature;
             }
         }
         String command;

@@ -180,7 +180,7 @@ namespace modem
         return false;
     }
 
-    static bool bringUp(bool withData)
+    static bool bringUp()
     {
         output(board::MODEM_ENABLE, HIGH);
         output(board::MODEM_DTR, LOW);
@@ -243,11 +243,6 @@ namespace modem
             ask("AT+GSMBUSY=1"); // refuse every call
         commandsWork = true;
         readTexts(); // before data: this must work when data does not
-        if (!withData)
-        {
-            diag::event("modem on standby for calls and texts, no mobile data");
-            return true;
-        }
 
         xEventGroupClearBits(events, GOT_IP);
         if (!multiplexFailed)
@@ -284,7 +279,7 @@ namespace modem
         return true;
     }
 
-    bool connect(bool withData)
+    bool connect()
     {
         if (!events)
         {
@@ -294,7 +289,7 @@ namespace modem
             esp_event_handler_register(IP_EVENT, IP_EVENT_PPP_GOT_IP, onIp, nullptr);
         }
         shutdown();
-        if (bringUp(withData))
+        if (bringUp())
             return true;
         if (!commandsWork) // nothing left to listen with
             shutdown();

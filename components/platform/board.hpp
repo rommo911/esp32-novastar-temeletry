@@ -22,10 +22,25 @@ namespace board
 #else
     static constexpr bool LED_RGB_ORDER = false;
 #endif
+#if defined(CONFIG_STATION_CLIMATE_DHT22) || defined(CONFIG_STATION_CLIMATE_DHT11)
+    static constexpr bool CLIMATE_DHT = true;
+#else
+    static constexpr bool CLIMATE_DHT = false; // SHT3x
+#endif
+#ifdef CONFIG_STATION_CLIMATE_DHT11
+    static constexpr bool DHT22 = false;
+#else
+    static constexpr bool DHT22 = true;
+#endif
 #ifdef CONFIG_STATION_BOARD_CUSTOM
     static constexpr bool RELEASED = false; // no published firmware for custom wiring
 #else
-    static constexpr bool RELEASED = true;
+    // releases are built for the SHT3x and DS1307: they must not replace another choice
+#ifdef CONFIG_STATION_RTC_DS3231
+    static constexpr bool RELEASED = false;
+#else
+    static constexpr bool RELEASED = !CLIMATE_DHT;
+#endif
 #endif
 
     static constexpr int MODEM_TX = CONFIG_STATION_PIN_MODEM_TX;

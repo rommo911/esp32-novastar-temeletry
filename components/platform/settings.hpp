@@ -31,11 +31,11 @@ namespace settings
     static constexpr int DEFAULT_DEBOUNCE_S = 30;
 
     static constexpr uint32_t SENSOR_PERIOD_MS = 2000;
-    static constexpr float SMOOTHING = 0.2f;             // 0..1, higher follows light faster
     static constexpr uint32_t RESEND_MS = 5 * 60 * 1000; // restores the value after an H2 reboot
 
     // Temperature and humidity
-    static constexpr uint32_t DHT_PERIOD_MS = 10 * 1000;
+    static constexpr uint32_t I2C_HZ = 10000; // slow on purpose: long or poor wires
+    static constexpr uint32_t CLIMATE_PERIOD_MS = 10 * 1000;
 
     // Indicators
     static constexpr uint8_t LED_LEVEL = 20; // 0..255

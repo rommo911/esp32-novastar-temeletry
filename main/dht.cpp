@@ -4,7 +4,6 @@
 #include "freertos/FreeRTOS.h"
 #include "logic.hpp"
 #include "board.hpp"
-#include "config.hpp"
 
 namespace dht
 {
@@ -32,7 +31,7 @@ namespace dht
             configured = true;
         }
         gpio_set_level(board::DHT, 0);
-        delay(config::get().dht22 ? 2 : 20);
+        delay(board::DHT22 ? 2 : 20);
 
         bool ok = true;
         portENTER_CRITICAL(&lock); // about 5 ms
@@ -48,6 +47,6 @@ namespace dht
         }
         portEXIT_CRITICAL(&lock);
 
-        return ok && logic::dhtDecode(frame, config::get().dht22, temperature, humidity);
+        return ok && logic::dhtDecode(frame, board::DHT22, temperature, humidity);
     }
 }

@@ -3,7 +3,7 @@
 #include <atomic>
 #include <sys/time.h>
 #include "esp_sntp.h"
-#include "ds3231.hpp"
+#include "rtc_chip.hpp"
 
 namespace clockdev
 {
@@ -25,9 +25,8 @@ namespace clockdev
     {
         lastRtcRead = millis();
         time_t utc;
-        if (!present)
-            present = ds3231::begin();
-        if (present && ds3231::read(utc))
+        present = rtc_chip::read(utc);
+        if (present)
         {
             const timeval tv = {utc, 0};
             settimeofday(&tv, nullptr);
@@ -47,10 +46,7 @@ namespace clockdev
         {
             from = "ntp";
             lastNtp = millis();
-            if (!present)
-                present = ds3231::begin();
-            if (present && !ds3231::write(time(nullptr)))
-                present = false;
+            present = rtc_chip::write(time(nullptr));
             return;
         }
         // no clock yet, or NTP silent for hours: take the time from the RTC

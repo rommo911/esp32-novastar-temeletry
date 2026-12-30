@@ -1,14 +1,15 @@
-# Progress (2026-12-28)
+# Progress (2026-12-30)
 
 ## Done
 
 - Firmware for Waveshare ESP32-S3-SIM7670G, ESP32-S3 DevKit + SIM800C and
   ESP32-S3 DevKit Wi-Fi only (`boards/`). Classic ESP32 + SIM800C still builds
   but is not released.
-- Light sensor, DHT, RTC, LEDs, buzzer, with fallbacks. Aleppo sun table.
+- Light sensor, SHT3x (or a DHT), RTC, LEDs, buzzer, with fallbacks. Aleppo sun table.
 - NovaStar H2 brightness write and read-back.
 - Hotspot web page; settings and calibration over MQTT with validation and
   rollback; event log (`log_get`). Updates from GitHub releases.
+- Light smoothing and fade settings (fade at 1 % per second by default).
 - Calls rejected; emergency SMS sets a fixed brightness (`sms_pass`).
 - Dev container, CI and release workflows.
 - Web app in `web-app/` (live state, brightness, settings, calibration, log,
@@ -39,6 +40,9 @@ data after about 3.5 min and back on Wi-Fi 2 min after it returned; H2 control
 stayed up. The station's web page answers on its Wi-Fi address. With mobile
 data dead as well, it still returned to Wi-Fi when that recovered.
 
+On the bench board (v1.3.0 code): SHT3x, APDS-9900, DS1307 (read and set over
+eight restarts), fade against `tools/fake_h2.py`, modem off while on Wi-Fi.
+
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.
@@ -47,7 +51,10 @@ data dead as well, it still returned to Wi-Fi when that recovered.
 - A station with no SIM card: not tested.
 - Web app: saving calibration and restart on the real board; Docker image.
 - A real H2 and its sending card.
-- Light sensor, DHT, strip LEDs, buzzer.
+- Light sensor in daylight (reads indoor light on the board), strip LEDs, buzzer.
+- DS1307 on the bench counts (supply on 5 V). It failed while an MPU6500 was on
+  the bus: both use address 0x68. A few bytes per hundred still read wrong
+  (wiring). Power-cycle test not done yet.
 - Both dev kit builds and anything on a SIM800C: built only.
 
 ## Next
@@ -59,6 +66,5 @@ data dead as well, it still returned to Wi-Fi when that recovered.
 
 - Commands arrived about 20 s late in the first 90 s after two restarts; not seen
   again in 3 minutes of checks. Cause unknown.
-- The device answering at I2C 0x68 does not count time, so it is ignored.
 - The light sensor needs a filter for daylight (`lux_pct` corrects the reading).
 - Factory web and hotspot passwords must be changed on each station.

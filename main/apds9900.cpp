@@ -3,6 +3,7 @@
 #include <Wire.h>
 #include "logic.hpp"
 #include "board.hpp"
+#include "settings.hpp"
 
 namespace apds9900
 {
@@ -48,7 +49,7 @@ namespace apds9900
 
     bool begin()
     {
-        Wire1.begin((int)board::I2C_SDA, (int)board::I2C_SCL, 100000);
+        Wire1.begin((int)board::I2C_SDA, (int)board::I2C_SCL, settings::I2C_HZ);
         uint8_t id = 0;
         if (!read(ID, &id, 1))
         {

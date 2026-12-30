@@ -52,7 +52,8 @@ export function historyView(root) {
   // where a line may join two readings: a longer silence is left as a gap
   function longestStep() {
     const steps = rows.slice(1).map((row, i) => row[0] - rows[i][0]).sort((a, b) => a - b);
-    return Math.max(15 * 60 * 1000, 3 * (steps[Math.floor(steps.length / 2)] ?? 0));
+    // stations report at least hourly
+    return Math.max(70 * 60 * 1000, 3 * (steps[Math.floor(steps.length / 2)] ?? 0));
   }
 
   const x = (at) => LEFT + ((at - (end - DAY)) / DAY) * (width - LEFT - RIGHT);

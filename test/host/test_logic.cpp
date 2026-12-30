@@ -24,6 +24,25 @@ static logic::Profile table()
 
 int main()
 {
+    assert(logic::smoothingWeight(2, 0) == 1.0f);
+    assert(std::fabs(logic::smoothingWeight(2, 9) - 0.2f) < 0.01f); // the factory value
+    logic::Fade fade;
+    assert(fade.update(-1, 80, 0, 10000) == 80);  // level unknown: at once
+    assert(fade.update(20, 80, 0, 0) == 80);      // fading off
+    assert(fade.update(20, 80, 1000, 10000) == 20);
+    assert(fade.update(20, 80, 6000, 10000) == 50);
+    assert(fade.update(50, 80, 11000, 10000) == 80);
+    assert(fade.update(80, 80, 5000, 10000) == 80); // still there after the clock wraps
+    assert(fade.update(50, 10, 20000, 10000) == 50); // a new aim starts where we are
+    assert(fade.update(50, 10, 25000, 10000) == 30);
+
+    logic::Fade slope; // automatic: a percent each second
+    assert(slope.update(20, 80, 0, logic::Fade::AUTO) == 20);
+    assert(slope.update(20, 80, 30000, logic::Fade::AUTO) == 50);
+    assert(slope.update(50, 80, 60000, logic::Fade::AUTO) == 80);
+    assert(slope.update(80, 75, 70000, logic::Fade::AUTO) == 80);
+    assert(slope.update(80, 75, 72000, logic::Fade::AUTO) == 78);
+
     // datasheet sample: CH0=5000, CH1=525, ALSIT 400 ms, gain 1
     assert(std::fabs(logic::apdsLux(5000, 525, 400.0f, 1) - 238.8f) < 2.0f);
     assert(logic::apdsLux(100, 5000, 100.0f, 1) == 0.0f); // never negative
@@ -89,6 +108,15 @@ int main()
     assert(logic::dhtDecode(dht11, false, t, h) && h == 45 && std::fabs(t - 23.4f) < 0.01f);
     const uint8_t corrupt[5] = {0x02, 0x8C, 0x01, 0x5F, 0x00};
     assert(!logic::dhtDecode(corrupt, true, t, h));
+    // SHT3x frames: temperature, checksum, humidity, checksum
+    const uint8_t example[2] = {0xBE, 0xEF};
+    assert(logic::shtCrc(example) == 0x92); // the data sheet's example
+    uint8_t sht[6] = {0x66, 0x66, 0, 0x80, 0x00, 0};
+    sht[2] = logic::shtCrc(sht);
+    sht[5] = logic::shtCrc(sht + 3);
+    assert(logic::shtDecode(sht, t, h) && std::fabs(t - 25.0f) < 0.01f && std::fabs(h - 50.0f) < 0.01f);
+    sht[4] ^= 1;
+    assert(!logic::shtDecode(sht, t, h));
     // releases
     assert(rules::newerVersion("v1.10.0", "v1.9.0"));
     assert(!rules::newerVersion("v1.9.0", "v1.10.0"));
@@ -225,5 +253,9 @@ int main()
         assert(q.update(10000, false, false) == Path::Wifi && q.update(20000, true, false) == Path::Wifi);
         assert(q.update(30000, false, false) == Path::Wifi && q.update(60000, false, false) == Path::Mobile);
     }
+    // readings are reported when they moved enough to matter
+    assert(!logic::lightChanged(9, 5) && logic::lightChanged(10, 5) && logic::lightChanged(0, 6));
+    assert(!logic::lightChanged(1100, 1000) && logic::lightChanged(1200, 1000) && logic::lightChanged(800, 1000));
+    assert(!logic::temperatureChanged(21.9f, 21.0f) && logic::temperatureChanged(22.0f, 21.0f) && logic::temperatureChanged(-1.0f, 0.0f));
     std::puts("ok");
 }
