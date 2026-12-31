@@ -17,6 +17,11 @@ namespace board
 #else
     static constexpr bool PWRKEY_INVERTED = false;
 #endif
+#ifdef CONFIG_STATION_LED_PLAIN
+    static constexpr bool PLAIN_LED = true; // one ordinary LED, not a NeoPixel
+#else
+    static constexpr bool PLAIN_LED = false;
+#endif
 #ifdef CONFIG_STATION_LED_RGB_ORDER
     static constexpr bool LED_RGB_ORDER = true;
 #else

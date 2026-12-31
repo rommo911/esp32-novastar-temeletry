@@ -1,5 +1,6 @@
 #include "indicator.hpp"
 #include <Arduino.h>
+#include "blink.hpp"
 #include "board.hpp"
 #include "config.hpp"
 #include "settings.hpp"
@@ -41,6 +42,17 @@ namespace indicator
 
     static void draw()
     {
+        if (board::PLAIN_LED)
+        {
+            const auto pattern = current == Status::Ok         ? blink::Pattern::Breathe
+                                 : current == Status::Degraded ? blink::Pattern::Double
+                                 : current == Status::NoScreen ? blink::Pattern::Fast
+                                                               : blink::Pattern::Slow;
+            const int duty = blink::level(pattern, millis(), settings::PLAIN_LED_LEVEL);
+            if (duty != shown)
+                ledcWrite(board::LED, shown = duty);
+            return;
+        }
         const bool lit = current != Status::NoWifi || (millis() / 500) % 2 == 0;
         const int key = (int)current * 2 + lit;
         if (key == shown)
@@ -66,7 +78,10 @@ namespace indicator
 
     void begin()
     {
-        rmtInit(board::LED, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
+        if (board::PLAIN_LED)
+            ledcAttach(board::LED, 1000, 8);
+        else
+            rmtInit(board::LED, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
         if (board::STRIP >= 0)
             rmtInit(board::STRIP, RMT_TX_MODE, RMT_MEM_NUM_BLOCKS_1, 10000000);
         if (board::BUZZER != GPIO_NUM_NC)

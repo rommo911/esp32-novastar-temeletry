@@ -1,4 +1,5 @@
 // Build and run: g++ -std=c++17 -Wall -I../../main -I../../components/platform/rtc -o /tmp/t test_logic.cpp && /tmp/t
+#include "blink.hpp"
 #include "logic.hpp"
 #include "civil_time.hpp"
 #include "rules.hpp"
@@ -24,6 +25,16 @@ static logic::Profile table()
 
 int main()
 {
+    // single LED patterns: each state has its own rhythm
+    {
+        using blink::level;
+        using P = blink::Pattern;
+        assert(level(P::Breathe, 0, 96) == 0 && level(P::Breathe, 2000, 96) == 96 && level(P::Breathe, 1000, 96) == 24);
+        assert(level(P::Double, 0, 96) == 96 && level(P::Double, 150, 96) == 0 && level(P::Double, 300, 96) == 96);
+        assert(level(P::Fast, 50, 96) == 96 && level(P::Fast, 150, 96) == 0);
+        assert(level(P::Slow, 400, 96) == 96 && level(P::Slow, 600, 96) == 0);
+    }
+
     assert(logic::smoothingWeight(2, 0) == 1.0f);
     assert(std::fabs(logic::smoothingWeight(2, 9) - 0.2f) < 0.01f); // the factory value
     logic::Fade fade;

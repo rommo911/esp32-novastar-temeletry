@@ -29,7 +29,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd dist && sha256sum *.bin > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+          # stations take "latest": only the highest version may be it, whichever build ends last
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -1)
+          latest=$([ "$newest" = "$GITHUB_REF_NAME" ] && echo true || echo false)
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --latest=$latest
 
   # the Android app (app/), added to the same release once the firmware is out
   app:

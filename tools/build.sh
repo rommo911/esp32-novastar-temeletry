@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 boards=("$@")
 if [ ${#boards[@]} -eq 0 ]; then
-    boards=(waveshare-s3-sim7670g esp32s3-sim800c esp32s3-wifi)
+    boards=(waveshare-s3-sim7670g esp32s3-sim800c esp32s3-wifi esp32-sim800c esp32-wifi)
 fi
 mkdir -p dist
 for board in "${boards[@]}"; do

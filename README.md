@@ -13,9 +13,10 @@ power, and reports light, temperature and humidity over MQTT.
 | `waveshare-s3-sim7670g`: Waveshare ESP32-S3-SIM7670G-4G | on board, 4G | 16 MB | yes |
 | `esp32s3-sim800c`: ESP32-S3 DevKit and a SIM800C module | 2G | 4 MB | built only |
 | `esp32s3-wifi`: ESP32-S3 DevKit | none, Wi-Fi only | 4 MB | built only |
+| `esp32-sim800c`: classic ESP32 DevKit and a SIM800C module | 2G | 4 MB | built only |
+| `esp32-wifi`: classic ESP32 DevKit | none, Wi-Fi only | 4 MB | built only |
 
-A classic ESP32 DevKit with a SIM800C (`esp32-sim800c`) still builds from
-source but is no longer released. For your own wiring use menuconfig > Station
+For your own wiring use menuconfig > Station
 hardware > Custom; such builds do not install releases, which would replace
 your pins.
 
@@ -29,14 +30,14 @@ releases.
 |------|-----------|-----------------|---------------|
 | APDS-9900, SHT3x and DS1307: SDA, SCL | 39, 41 | 8, 9 | 21, 22 |
 | DHT22 data, instead of the SHT3x (menuconfig > Station hardware; 10k pull-up) | 42 | 10 | 27 |
-| Passive buzzer, through a transistor | 21 | none | 25 |
-| NeoPixels | on board (38), two more on 14 | on board only | 26, three |
+| Passive buzzer, through a transistor | 21 | none | none |
+| Status LED | NeoPixel on board (38), two more on 14 | NeoPixel on board | plain LED on board (2) |
 | SIM800C: its RXD, its TXD | | 17, 18 | 17, 16 |
 | SIM800C PWRKEY, through an NPN transistor | | 4 | 4 |
 
 The DevKitC-1 has its own pixel on GPIO48 (version 1.0) or 38 (version 1.1);
 both are driven, so no external pixel is needed. No buzzer on the DevKit builds.
-The Wi-Fi only build leaves the SIM800C pins unused.
+The Wi-Fi only builds leave the SIM800C pins unused.
 
 **SIM800C:** feed it its own supply of about 4 V that can deliver 2 A bursts,
 with a large capacitor close to it and a common ground. Its logic is 2.8 V, so
@@ -177,7 +178,9 @@ for it is in [app/](app/).
 | Firmware hangs | Watchdog restart after 60 s |
 
 LED: green fine, yellow running on a fallback, red no H2, blinking blue no
-Wi-Fi. Buzzer: one beep at start, two when the light sensor fails, three when
+Wi-Fi. A plain LED (classic ESP32) says the same with rhythms: slow breathing fine,
+double flash on a fallback, fast blink no H2, one blink a second no Wi-Fi.
+Buzzer (Waveshare board only): one beep at start, two when the light sensor fails, three when
 the H2 is lost.
 
 ## Web app

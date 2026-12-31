@@ -1,10 +1,10 @@
-# Progress (2026-12-30)
+# Progress (2026-12-31)
 
 ## Done
 
-- Firmware for Waveshare ESP32-S3-SIM7670G, ESP32-S3 DevKit + SIM800C and
-  ESP32-S3 DevKit Wi-Fi only (`boards/`). Classic ESP32 + SIM800C still builds
-  but is not released.
+- Firmware for five boards (`boards/`): Waveshare ESP32-S3-SIM7670G, ESP32-S3
+  DevKit with and without SIM800C, classic ESP32 DevKit with and without
+  SIM800C (one plain LED with patterns). Only the Waveshare has run on hardware.
 - Light sensor, SHT3x (or a DHT), RTC, LEDs, buzzer, with fallbacks. Aleppo sun table.
 - NovaStar H2 brightness write and read-back.
 - Hotspot web page; settings and calibration over MQTT with validation and
@@ -49,6 +49,11 @@ Advertising only while offline (offline pretended in a test build; a real
 outage and a Wi-Fi-only board are not tested). The Android app (`app/`) builds and its protocol tests pass; it has not
 run on a phone.
 
+Released v1.3.0 and v1.4.0. Over-the-air v1.2.0 to v1.4.0 over Wi-Fi on the
+bench board. Night run on v1.4.0: five hotspot off/on cycles (mobile data in
+42-63 s, back on Wi-Fi in about 3 min), H2 stop and restart, a settings change
+undone after 10 minutes without the broker, two hours' soak with no restart.
+
 ## Not tested
 
 - An incoming call; a command by SMS. MQTT recovery after a long mobile outage.
@@ -64,6 +69,15 @@ run on a phone.
 - Both dev kit builds and anything on a SIM800C: built only.
 
 ## Next
+
+- The Wi-Fi test now asks the Wi-Fi's DNS server for a name. On the bench: with
+  a hotspot whose DNS was dead, mobile data 9 s after start instead of 5 minutes;
+  with a healthy one, internet over Wi-Fi at 3 s and MQTT at 7 s. Not yet released.
+- Unreachable broker set on purpose: undone after 10 minutes, as it should be.
+  Night soak 03:20 to 08:00: no restarts, one unanswered status request.
+- Not run: 20 minutes with no internet (needs a hotspot with working DNS).
+- Two releases built at once: GitHub marked the older one "latest" and stations
+  would have installed it. Fixed by hand; check after releasing.
 
 1. Call and text the SIM (right password, wrong one, `auto`, text while off).
 2. Try the two dev kit builds on real boards.

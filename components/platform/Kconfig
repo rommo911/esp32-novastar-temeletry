@@ -21,6 +21,10 @@ menu "Station hardware"
             bool "Generic ESP32 DevKit with a SIM800C module"
             depends on IDF_TARGET_ESP32
 
+        config STATION_BOARD_ESP32_WIFI
+            bool "Generic ESP32 DevKit, Wi-Fi only"
+            depends on IDF_TARGET_ESP32
+
         config STATION_BOARD_CUSTOM
             bool "Custom wiring (pins below; no automatic updates)"
     endchoice
@@ -28,7 +32,7 @@ menu "Station hardware"
     choice STATION_MODEM
         prompt "Modem"
         default STATION_MODEM_SIM7600 if STATION_BOARD_WAVESHARE
-        default STATION_MODEM_NONE if STATION_BOARD_S3_WIFI
+        default STATION_MODEM_NONE if STATION_BOARD_S3_WIFI || STATION_BOARD_ESP32_WIFI
         default STATION_MODEM_SIM800
 
         config STATION_MODEM_SIM7600
@@ -76,6 +80,7 @@ menu "Station hardware"
         default "esp32s3-sim800c" if STATION_BOARD_S3_SIM800
         default "esp32s3-wifi" if STATION_BOARD_S3_WIFI
         default "esp32-sim800c" if STATION_BOARD_GENERIC
+        default "esp32-wifi" if STATION_BOARD_ESP32_WIFI
         default "custom"
 
     config STATION_PIN_MODEM_TX
@@ -122,11 +127,18 @@ menu "Station hardware"
         int "Buzzer (-1: none)" if STATION_BOARD_CUSTOM
         default -1 if STATION_BOARD_S3_SIM800 || STATION_BOARD_S3_WIFI
         default 21 if STATION_BOARD_WAVESHARE
+        default -1 if STATION_BOARD_GENERIC || STATION_BOARD_ESP32_WIFI
         default 25 if IDF_TARGET_ESP32
         default 11
+    config STATION_LED_PLAIN
+        bool "The status LED is one ordinary LED, not a NeoPixel" if STATION_BOARD_CUSTOM
+        default y if STATION_BOARD_GENERIC || STATION_BOARD_ESP32_WIFI
+        default n
+
     config STATION_PIN_LED
-        int "NeoPixel data" if STATION_BOARD_CUSTOM
+        int "Status LED (NeoPixel data, or the plain LED)" if STATION_BOARD_CUSTOM
         default 38 if STATION_BOARD_WAVESHARE
+        default 2 if STATION_BOARD_GENERIC || STATION_BOARD_ESP32_WIFI
         default 26 if IDF_TARGET_ESP32
         default 48
     config STATION_LED_COUNT

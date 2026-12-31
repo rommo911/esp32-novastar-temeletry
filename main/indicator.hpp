@@ -1,4 +1,4 @@
-// Onboard RGB LED and PWM buzzer.
+// Status LED (NeoPixel, or one plain LED with blink patterns) and PWM buzzer.
 #pragma once
 
 namespace indicator

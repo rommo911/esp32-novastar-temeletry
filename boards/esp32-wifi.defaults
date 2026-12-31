@@ -1,0 +1,2 @@
+# Classic ESP32 DevKit, Wi-Fi only
+CONFIG_STATION_BOARD_ESP32_WIFI=y

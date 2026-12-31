@@ -1,6 +1,8 @@
 #include "probe.hpp"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
+#include <string.h>
+#include <initializer_list>
 
 namespace probe
 {
@@ -40,6 +42,47 @@ namespace probe
         }
         close(s);
         return connected;
+    }
+
+    // one A record question, sent to the interface's own server
+    static bool answers(const ifreq &through, uint32_t server, const char *query, size_t length)
+    {
+        const int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (s < 0)
+            return false;
+        sockaddr_in to = {};
+        to.sin_family = AF_INET;
+        to.sin_port = htons(53);
+        to.sin_addr.s_addr = server;
+        timeval limit = {5, 0};
+        uint8_t reply[64]; // the header is enough
+        const bool ok =
+            setsockopt(s, SOL_SOCKET, SO_BINDTODEVICE, &through, sizeof(through)) == 0 &&
+            setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit)) == 0 &&
+            connect(s, reinterpret_cast<sockaddr *>(&to), sizeof(to)) == 0 &&
+            send(s, query, length, 0) == (int)length &&
+            recv(s, reply, sizeof(reply), 0) >= 12 &&
+            memcmp(reply, query, 2) == 0 && (reply[2] & 0x80) && (reply[3] & 0x0F) == 0 && (reply[6] | reply[7]);
+        close(s);
+        return ok;
+    }
+
+    bool names(esp_netif_t *netif)
+    {
+        ifreq through = {};
+        if (!netif || esp_netif_get_netif_impl_name(netif, through.ifr_name) != ESP_OK)
+            return false;
+        // id, "recursion desired", one question: google.com, A, IN
+        static const char query[] = "\x57\x53\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00"
+                                    "\x06google\x03" "com\x00\x00\x01\x00\x01";
+        for (auto type : {ESP_NETIF_DNS_MAIN, ESP_NETIF_DNS_BACKUP})
+        {
+            esp_netif_dns_info_t dns = {};
+            if (esp_netif_get_dns_info(netif, type, &dns) == ESP_OK && dns.ip.u_addr.ip4.addr != 0 &&
+                answers(through, dns.ip.u_addr.ip4.addr, query, sizeof(query) - 1))
+                return true;
+        }
+        return false;
     }
 
     bool internet(esp_netif_t *netif)

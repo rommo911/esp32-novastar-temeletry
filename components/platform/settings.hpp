@@ -40,5 +40,6 @@ namespace settings
 
     // Indicators
     static constexpr uint8_t LED_LEVEL = 20; // 0..255
+    static constexpr uint8_t PLAIN_LED_LEVEL = 96; // peak duty of a single-colour LED
     static constexpr uint32_t BUZZER_HZ = 2700;
 }

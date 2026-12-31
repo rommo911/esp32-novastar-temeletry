@@ -164,6 +164,14 @@ namespace uplink
 
     static bool testWifi(PathChoice::Path path)
     {
+        // addresses can be reachable while the Wi-Fi's DNS is dead, and then nothing works
+        static bool named = true;
+        const bool answered = probe::names(wifiNetif());
+        if (answered != named)
+            diag::event("Wi-Fi DNS %s", answered ? "answers again" : "does not answer");
+        named = answered;
+        if (!answered)
+            return false;
         std::string host;
         long port;
         // to come back from mobile, Wi-Fi has to reach the broker itself
